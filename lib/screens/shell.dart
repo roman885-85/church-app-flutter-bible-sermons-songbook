@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api.dart';
@@ -22,6 +24,21 @@ import 'sermons_screen.dart';
 import 'songbook_screen.dart';
 import 'videos_screen.dart';
 import '../i18n.dart';
+
+/// Дає екранам усередині вкладок (зокрема меню) перейти на головний розділ унизу. Екрани,
+/// відкриті поверх усього (`rootNavigator`), його не бачать — їм це й не потрібно.
+class ShellScope extends InheritedWidget {
+  const ShellScope({super.key, required this.openSection, required super.child});
+
+  /// 0 Головна · 1 Проповіді · 2 Відео · 3 Біблія · 4 Пісенник. `videoSection` — вкладка в
+  /// «Відео» (`latest`, `series`, `preachers`, `bible-books`, `collections`).
+  final void Function(int tab, {String? videoSection}) openSection;
+
+  static ShellScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ShellScope>();
+
+  @override
+  bool updateShouldNotify(ShellScope oldWidget) => false;
+}
 
 /// Пʼять головних розділів унизу; у кожного своя історія переходів, як у «Слові
 /// благодаті». Решта — угорі на кожному розділі: «Ефір», пошук і повне меню
@@ -52,6 +69,10 @@ class _ShellState extends State<Shell> {
     // Оновлення — трохи згодом, щоб не заважати першому погляду на головну.
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) unawaited(checkForUpdate(context));
+    });
+    // Ширину підписів унизу міряємо шрифтом сайту — коли він дозавантажиться, міряємо знову.
+    GoogleFonts.pendingFonts().then((_) {
+      if (mounted) setState(() {});
     });
   }
 
@@ -142,6 +163,27 @@ class _ShellState extends State<Shell> {
     });
   }
 
+  /// Перейти до розділу з меню: меню (поверх вкладки) закрити, потім обрати вкладку.
+  void _openSection(int tab, {String? videoSection}) {
+    _keys[_tab].currentState?.popUntil((route) => route.isFirst);
+    if (videoSection != null) videoSectionRequest.value = videoSection;
+    _select(tab);
+  }
+
+  /// Підписи нижньої панелі більшають разом зі шрифтом телефона, але не більше, ніж вміщується
+  /// найдовше слово у свою кнопку: інакше воно рветься посеред слова («Пропові-ді»).
+  double _navLabelScale(double width, List<String> labels) {
+    final style = Theme.of(context).navigationBarTheme.labelTextStyle?.resolve(const {}) ??
+        const TextStyle(fontSize: 12, fontWeight: FontWeight.w500);
+    var widest = 1.0;
+    for (final label in labels) {
+      final painter = TextPainter(text: TextSpan(text: label, style: style), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    return ((width / labels.length - 10) / widest).clamp(0.8, 1.6);
+  }
+
   Widget _root(int index) => switch (index) {
         0 => HomeScreen(openTab: _select),
         1 => const SermonsScreen(),
@@ -166,42 +208,51 @@ class _ShellState extends State<Shell> {
           SystemNavigator.pop();
         }
       },
-      child: Scaffold(
-        body: IndexedStack(
-          index: _tab,
-          children: [
-            for (var i = 0; i < 5; i++)
-              _visited.contains(i)
-                  ? Navigator(
-                      key: _keys[i],
-                      onGenerateRoute: (settings) => MaterialPageRoute(settings: settings, builder: (_) => _root(i)),
-                    )
-                  : const SizedBox.shrink(),
-          ],
-        ),
-        bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
-          const MiniPlayer(),
-          NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: _select,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            destinations: [
-              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: tr('Головна')),
-              NavigationDestination(icon: Icon(Icons.headphones_outlined), selectedIcon: Icon(Icons.headphones), label: tr('Проповіді')),
-              NavigationDestination(
-                icon: Badge(isLabelVisible: live.isLive, backgroundColor: const Color(0xFFD93025), child: const Icon(Icons.smart_display_outlined)),
-                selectedIcon: Badge(isLabelVisible: live.isLive, backgroundColor: const Color(0xFFD93025), child: const Icon(Icons.smart_display)),
-                label: tr('Відео'),
-              ),
-              NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: tr('Біблія')),
-              NavigationDestination(
-                icon: Icon(Icons.library_music_outlined),
-                selectedIcon: Icon(Icons.library_music),
-                label: tr('Пісенник'),
-              ),
+      child: ShellScope(
+        openSection: _openSection,
+        child: Scaffold(
+          body: IndexedStack(
+            index: _tab,
+            children: [
+              for (var i = 0; i < 5; i++)
+                _visited.contains(i)
+                    ? Navigator(
+                        key: _keys[i],
+                        onGenerateRoute: (settings) => MaterialPageRoute(settings: settings, builder: (_) => _root(i)),
+                      )
+                    : const SizedBox.shrink(),
             ],
           ),
-        ]),
+          bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+            const MiniPlayer(),
+            LayoutBuilder(builder: (context, box) {
+              final labels = [tr('Головна'), tr('Проповіді'), tr('Відео'), tr('Біблія'), tr('Пісенник')];
+              return MediaQuery.withClampedTextScaling(
+                maxScaleFactor: _navLabelScale(box.maxWidth, labels),
+                child: NavigationBar(
+                  selectedIndex: _tab,
+                  onDestinationSelected: _select,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                  destinations: [
+                    NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: labels[0]),
+                    NavigationDestination(icon: Icon(Icons.headphones_outlined), selectedIcon: Icon(Icons.headphones), label: labels[1]),
+                    NavigationDestination(
+                      icon: Badge(isLabelVisible: live.isLive, backgroundColor: const Color(0xFFD93025), child: const Icon(Icons.smart_display_outlined)),
+                      selectedIcon: Badge(isLabelVisible: live.isLive, backgroundColor: const Color(0xFFD93025), child: const Icon(Icons.smart_display)),
+                      label: labels[2],
+                    ),
+                    NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: labels[3]),
+                    NavigationDestination(
+                      icon: Icon(Icons.library_music_outlined),
+                      selectedIcon: Icon(Icons.library_music),
+                      label: labels[4],
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ]),
+        ),
       ),
     );
   }

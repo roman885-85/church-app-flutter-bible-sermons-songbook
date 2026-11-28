@@ -27,7 +27,11 @@ class NewsScreen extends StatelessWidget {
           appBar: AppBar(
             title: Text(tr('Новини та статті')),
             actions: const [AlertsBell(kind: AlertKind.news)],
+            // Три вкладки однакової ширини, поки шрифт звичайний; при великому — за шириною слова
+            // (інакше «Новости» обрізається по краю вкладки).
             bottom: TabBar(
+              isScrollable: MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15,
+              tabAlignment: MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15 ? TabAlignment.start : TabAlignment.fill,
               labelColor: context.palette.primary,
               indicatorColor: context.palette.primary,
               tabs: [for (final s in sections) Tab(text: s.$2)],

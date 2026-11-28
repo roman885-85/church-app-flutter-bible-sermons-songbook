@@ -87,18 +87,31 @@ class _HomeScreenState extends State<HomeScreen> {
       toolbarHeight: 66,
       titleSpacing: 16,
       automaticallyImplyLeading: false,
-      title: Row(children: [
-        NetImage(config?.logo, width: 42, height: 42, radius: 21, fit: BoxFit.contain, icon: Icons.church_outlined),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(config?.shortName.isNotEmpty ?? false ? config!.shortName : tr('Відродження'),
-                style: heading(context, size: 26), maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(config?.name ?? tr('Церква «Відродження»'),
-                style: TextStyle(color: p.mutedForeground, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-          ]),
-        ),
-      ]),
+      // Назва церкви в шапці вміщується цілою: при великому шрифті телефона вона стискається, а не
+      // обрізається «Возрожде…» (шрифт у шапці — не більше 130 %, як і в плиток нижче).
+      title: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Row(children: [
+          NetImage(config?.logo, width: 42, height: 42, radius: 21, fit: BoxFit.contain, icon: Icons.church_outlined),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(config?.shortName.isNotEmpty ?? false ? config!.shortName : tr('Відродження'),
+                    style: heading(context, size: 26), maxLines: 1),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(config?.name ?? tr('Церква «Відродження»'),
+                    style: TextStyle(color: p.mutedForeground, fontSize: 12), maxLines: 1),
+              ),
+            ]),
+          ),
+        ]),
+      ),
       actions: [...topActions(context), const SizedBox(width: 4)],
       // Плитки «Ефір · Новини · Пожертва · Контакти» — частина шапки, тож теж не
       // від'їжджають зі сторінкою. Висота — з запасом на збільшений шрифт (до 130 %).
@@ -239,7 +252,9 @@ class _QuickTiles extends StatelessWidget {
       (Icons.volunteer_activism_outlined, tr('Пожертва'), () => push(const DonationScreen()), false),
       (Icons.place_outlined, tr('Контакти'), () => push(const ContactsScreen()), false),
     ];
-    return Padding(
+    return LayoutBuilder(builder: (context, box) {
+      final labelScale = _labelScale(context, box.maxWidth, [for (final t in tiles) t.$2]);
+      return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Row(children: [
         for (final (icon, label, onTap, hot) in tiles)
@@ -257,10 +272,15 @@ class _QuickTiles extends StatelessWidget {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Icon(icon, color: hot ? Colors.white : p.primary, size: 26),
                       const SizedBox(height: 6),
-                      Text(label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w600, color: hot ? Colors.white : p.foreground)),
+                      // Підпис не обрізається («Пожерт…»): розмір спільний для всіх плиток (по найдовшому слову),
+                      // а FittedBox — запобіжник, якщо виміряли неточно.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(label,
+                            maxLines: 1,
+                            style: TextStyle(
+                                fontSize: 12.5 * labelScale, height: 1.2, fontWeight: FontWeight.w600, color: hot ? Colors.white : p.foreground)),
+                      ),
                     ]),
                   ),
                 ),
@@ -269,6 +289,23 @@ class _QuickTiles extends StatelessWidget {
           ),
       ]),
     );
+    });
+  }
+
+  /// Спільний множник розміру підписів: 1, поки найдовше слово вміщується в плитку, інакше менше.
+  /// Усі чотири підписи тоді однакові, а не один крихітний серед великих.
+  static double _labelScale(BuildContext context, double width, List<String> labels) {
+    final available = (width - 24) / labels.length - 8 - 6;
+    final base = DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600));
+    final scaler = MediaQuery.textScalerOf(context);
+    var factor = 1.0;
+    for (final label in labels) {
+      final painter = TextPainter(text: TextSpan(text: label, style: base), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)
+        ..layout();
+      if (painter.width > available) factor = math.min(factor, available / painter.width);
+      painter.dispose();
+    }
+    return factor.clamp(0.6, 1.0);
   }
 }
 

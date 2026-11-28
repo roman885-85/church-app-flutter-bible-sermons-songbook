@@ -22,7 +22,10 @@ class LibraryScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('Моя фонотека')),
+          // При великому шрифті вкладки йдуть за шириною слова, а не фіксованою третиною екрана.
           bottom: TabBar(
+            isScrollable: MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15,
+            tabAlignment: MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15 ? TabAlignment.start : TabAlignment.fill,
             labelColor: context.palette.primary,
             indicatorColor: context.palette.primary,
             tabs: [Tab(text: tr('Обране')), Tab(text: tr('Збережене')), Tab(text: tr('Історія'))],

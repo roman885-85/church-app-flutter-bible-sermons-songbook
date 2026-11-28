@@ -21,6 +21,47 @@ void openVideo(BuildContext context, VideoItem video) {
   ));
 }
 
+/// Запит із меню: відкрити у «Відео» вкладку розділу (`latest`, `series`, `preachers`,
+/// `bible-books`, `collections`). Екран «Відео» підхоплює його, щойно вкладки з'являються,
+/// тож запит не губиться, поки відео ще вантажаться або вкладку ще не відкривали.
+final videoSectionRequest = ValueNotifier<String?>(null);
+
+/// Стоїть усередині вкладок і за запитом `videoSectionRequest` перемикає їх.
+class _SectionJump extends StatefulWidget {
+  const _SectionJump({required this.kinds, required this.child});
+  final List<String> kinds;
+  final Widget child;
+
+  @override
+  State<_SectionJump> createState() => _SectionJumpState();
+}
+
+class _SectionJumpState extends State<_SectionJump> {
+  @override
+  void initState() {
+    super.initState();
+    videoSectionRequest.addListener(_apply);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _apply());
+  }
+
+  @override
+  void dispose() {
+    videoSectionRequest.removeListener(_apply);
+    super.dispose();
+  }
+
+  void _apply() {
+    final kind = videoSectionRequest.value;
+    if (kind == null || !mounted) return;
+    videoSectionRequest.value = null;
+    final index = widget.kinds.indexOf(kind);
+    if (index >= 0) DefaultTabController.of(context).animateTo(index);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Відео: вкладки вгорі — нові з каналу, а далі серії, проповідники, вивчення
 /// книг, як «Новые / Серии / Книги Библии» у «Слові благодаті».
 class VideosScreen extends StatelessWidget {
@@ -79,24 +120,27 @@ class VideosScreen extends StatelessWidget {
             tabs: [Tab(text: tr('Нові')), for (final section in sections) Tab(text: tr(section.title))],
           ),
         ),
-        body: TabBarView(children: [
-          latest,
-          for (final section in sections)
-            RefreshIndicator(
-              onRefresh: state.refresh,
-              child: GridView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 260,
-                  mainAxisSpacing: 18,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.92,
+        body: _SectionJump(
+          kinds: ['latest', for (final section in sections) section.kind],
+          child: TabBarView(children: [
+            latest,
+            for (final section in sections)
+              RefreshIndicator(
+                onRefresh: state.refresh,
+                child: GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 260,
+                    mainAxisSpacing: 18,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.92,
+                  ),
+                  itemCount: section.items.length,
+                  itemBuilder: (context, i) => _CollectionCard(collection: section.items[i], fill: true),
                 ),
-                itemCount: section.items.length,
-                itemBuilder: (context, i) => _CollectionCard(collection: section.items[i], fill: true),
               ),
-            ),
-        ]),
+          ]),
+        ),
       ),
     );
   }

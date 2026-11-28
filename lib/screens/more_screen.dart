@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../api/api.dart';
 import '../services/app_state.dart';
 import '../services/library.dart';
 import '../services/live.dart';
@@ -16,6 +17,7 @@ import 'library_screen.dart';
 import 'live_screen.dart';
 import 'news_screen.dart';
 import 'notes_screen.dart';
+import 'shell.dart';
 import '../i18n.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -31,6 +33,9 @@ class MoreScreen extends StatelessWidget {
     final alerts = context.watch<LiveAlertsService>();
 
     void push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    // Розділ унизу (1 Проповіді · 2 Відео · 3 Біблія · 4 Пісенник); для «Відео» — ще й вкладка в ньому.
+    void section(int tab, {String? video}) => ShellScope.maybeOf(context)?.openSection(tab, videoSection: video);
+    void site(String path) => openExternal(context, Api.pageUrl(path));
 
     return Scaffold(
       appBar: AppBar(title: Text(tr('Меню'))),
@@ -50,6 +55,9 @@ class MoreScreen extends StatelessWidget {
             ),
           ]),
         ),
+        // Пункти — ті самі, що в меню сайту (baptist.com.ua): верхні, «Проповіді» й «Наші ресурси».
+        // Де в застосунку є свій екран чи вкладка — відкриваємо їх; «Про церкву» й «Програми для служіння»
+        // живуть лише на сайті — відкриваємо сторінку сайту мовою застосунку.
         _Group(children: [
           ListTile(
             leading: Icon(Icons.live_tv_outlined, color: live.isLive ? const Color(0xFFD93025) : null),
@@ -57,7 +65,25 @@ class MoreScreen extends StatelessWidget {
             trailing: live.isLive ? const LiveBadge() : const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const LiveScreen())),
           ),
-
+          _MenuRow(Icons.article_outlined, tr('Новини'), () => push(const NewsScreen())),
+          _MenuRow(Icons.church_outlined, tr('Про церкву'), () => site('/about'), external: true),
+          _MenuRow(Icons.volunteer_activism_outlined, tr('Пожертвування'), () => push(const DonationScreen())),
+          _MenuRow(Icons.place_outlined, tr('Контакти й розклад'), () => push(const ContactsScreen())),
+        ]),
+        _Group(title: tr('Проповіді'), children: [
+          _MenuRow(Icons.smart_display_outlined, tr('Усі проповіді'), () => section(2, video: 'latest')),
+          _MenuRow(Icons.headphones_outlined, tr('Аудіо-проповіді'), () => section(1)),
+          _MenuRow(Icons.collections_bookmark_outlined, tr('Серії проповідей'), () => section(2, video: 'series')),
+          _MenuRow(Icons.person_outline, tr('Проповідники'), () => section(2, video: 'preachers')),
+          _MenuRow(Icons.auto_stories_outlined, tr('Вивчення книг Біблії'), () => section(2, video: 'bible-books')),
+          _MenuRow(Icons.library_books_outlined, tr('Фонотека'), () => section(1)),
+        ]),
+        _Group(title: tr('Наші ресурси'), children: [
+          _MenuRow(Icons.description_outlined, tr('Статті'), () => push(const NewsScreen(initialTab: 1))),
+          _MenuRow(Icons.photo_library_outlined, tr('Фото'), () => push(const NewsScreen(initialTab: 2))),
+          _MenuRow(Icons.ondemand_video_outlined, tr('Відеоматеріали'), () => section(2, video: 'collections')),
+          _MenuRow(Icons.menu_book_outlined, tr('Читання та вивчення Біблії'), () => section(3)),
+          _MenuRow(Icons.library_music_outlined, tr('Пісенник'), () => section(4)),
           ListTile(
             leading: const Icon(Icons.queue_music_outlined),
             title: Text(tr('Ноти')),
@@ -65,30 +91,7 @@ class MoreScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => push(const NotesScreen()),
           ),
-          ListTile(
-            leading: const Icon(Icons.article_outlined),
-            title: Text(tr('Новини та статті')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => push(const NewsScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: Text(tr('Фото')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => push(const NewsScreen(initialTab: 2)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.volunteer_activism_outlined),
-            title: Text(tr('Пожертвування')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => push(const DonationScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.place_outlined),
-            title: Text(tr('Контакти й розклад')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => push(const ContactsScreen()),
-          ),
+          _MenuRow(Icons.apps_outlined, tr('Програми для служіння'), () => site('/programs'), external: true),
         ]),
         // Чотири перемикачі сповіщень із поясненнями — на окремому екрані: при великому шрифті телефона вони
         // займали півтора екрана меню (власник 21.11.2026: «оптимизируй меню, если нужно»). Тут — один рядок
@@ -134,19 +137,36 @@ class MoreScreen extends StatelessWidget {
           ),
         ]),
         _Group(title: tr('Оформлення'), children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: 'system', label: Text(tr('Авто')), icon: Icon(Icons.brightness_auto_outlined)),
-                ButtonSegment(value: 'light', label: Text(tr('Світла')), icon: Icon(Icons.light_mode_outlined)),
-                ButtonSegment(value: 'dark', label: Text(tr('Темна')), icon: Icon(Icons.dark_mode_outlined)),
-              ],
-              selected: {library.theme},
-              onSelectionChanged: (v) => library.setTheme(v.first),
+          // Три кнопки в ряд не вміщуються при великому шрифті (підписи й значки налазять) — тоді три рядки.
+          if (MediaQuery.textScalerOf(context).scale(14) > 14 * 1.2)
+            for (final (value, label, icon) in [
+              ('system', tr('Авто'), Icons.brightness_auto_outlined),
+              ('light', tr('Світла'), Icons.light_mode_outlined),
+              ('dark', tr('Темна'), Icons.dark_mode_outlined),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(label),
+                trailing: Icon(
+                  library.theme == value ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: library.theme == value ? p.primary : null,
+                ),
+                onTap: () => library.setTheme(value),
+              )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: 'system', label: Text(tr('Авто')), icon: Icon(Icons.brightness_auto_outlined)),
+                  ButtonSegment(value: 'light', label: Text(tr('Світла')), icon: Icon(Icons.light_mode_outlined)),
+                  ButtonSegment(value: 'dark', label: Text(tr('Темна')), icon: Icon(Icons.dark_mode_outlined)),
+                ],
+                selected: {library.theme},
+                onSelectionChanged: (v) => library.setTheme(v.first),
+              ),
             ),
-          ),
         ]),
         // Мова — окремим рядком і двома мовами в назві: хто випадково обрав
         // незнайому, знайде, як повернути.
@@ -292,6 +312,23 @@ Future<void> _chooseLanguage(BuildContext context) async {
   );
   if (chosen == null) return;
   await lang.setChoice(chosen == 'system' ? null : chosen);
+}
+
+/// Рядок меню: значок, назва й стрілка (для сторінки сайту — «відкрити зовні»).
+class _MenuRow extends StatelessWidget {
+  const _MenuRow(this.icon, this.title, this.onTap, {this.external = false});
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+  final bool external;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        trailing: Icon(external ? Icons.open_in_new : Icons.chevron_right, size: external ? 20 : null),
+        onTap: onTap,
+      );
 }
 
 class _Group extends StatelessWidget {

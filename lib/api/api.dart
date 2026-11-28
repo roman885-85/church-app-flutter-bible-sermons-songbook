@@ -25,6 +25,13 @@ class Api {
 
   static const siteUrl = 'https://baptist.com.ua';
   static const base = '$siteUrl/api/app/v1';
+
+  /// Адреса сторінки сайту мовою застосунку: українська — без префікса, ru/en — /ru, /en
+  /// (як `localePath` на сайті).
+  static String pageUrl(String path) {
+    final lang = LangService.instance.lang;
+    return '$siteUrl${lang == 'uk' ? '' : '/$lang'}$path';
+  }
   static const _headers = {'Accept': 'application/json', 'User-Agent': 'VidrodzhenniaApp/1.0 (Flutter)'};
 
   final http.Client _client;
