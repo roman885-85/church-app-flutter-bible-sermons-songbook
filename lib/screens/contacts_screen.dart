@@ -14,12 +14,12 @@ class ContactsScreen extends StatelessWidget {
     final config = context.watch<AppState>().config;
     final p = context.palette;
     if (config == null) {
-      return Scaffold(appBar: AppBar(title: Text(tr('Контакти'))), body: const LoadingView());
+      return Scaffold(appBar: AppBar(title: ScreenTitle(tr('Контакти'))), body: const LoadingView());
     }
     final phoneHref = 'tel:${config.phone.replaceAll(RegExp(r'[^\d+]'), '')}';
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Контакти'))),
+      appBar: AppBar(title: ScreenTitle(tr('Контакти'))),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Card(
           child: Padding(
@@ -48,7 +48,12 @@ class ContactsScreen extends StatelessWidget {
             if (config.phone.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.phone_outlined),
-                title: Text(config.phone),
+                // Номер не рветься посеред цифр («+380683516 / 021»): при великому шрифті стискається в рядок.
+                title: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(config.phone, maxLines: 1),
+                ),
                 subtitle: Text(tr('Подзвонити')),
                 onTap: () => openExternal(context, phoneHref),
                 trailing: IconButton(icon: const Icon(Icons.copy, size: 20), onPressed: () => copyText(context, config.phone)),
@@ -56,7 +61,8 @@ class ContactsScreen extends StatelessWidget {
             if (config.email.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.mail_outline),
-                title: Text(config.email),
+                // Адреса пошти — одне «слово»: при великому шрифті стискається, а не рветься «baptist.ukr@g / mail.com».
+                title: WholeWordsText(config.email),
                 subtitle: Text(tr('Написати листа')),
                 onTap: () => openExternal(context, 'mailto:${config.email}'),
                 trailing: IconButton(icon: const Icon(Icons.copy, size: 20), onPressed: () => copyText(context, config.email)),

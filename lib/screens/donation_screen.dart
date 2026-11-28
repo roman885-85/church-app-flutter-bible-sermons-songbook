@@ -17,12 +17,12 @@ class DonationScreen extends StatelessWidget {
     final config = context.watch<AppState>().config;
     final p = context.palette;
     if (config == null) {
-      return Scaffold(appBar: AppBar(title: Text(tr('Пожертвування'))), body: const LoadingView());
+      return Scaffold(appBar: AppBar(title: ScreenTitle(tr('Пожертвування'))), body: const LoadingView());
     }
     final d = config.donation;
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Пожертвування'))),
+      appBar: AppBar(title: ScreenTitle(tr('Пожертвування'))),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Text(tr('Підтримати служіння'), style: heading(context, size: 30)),
         const SizedBox(height: 8),

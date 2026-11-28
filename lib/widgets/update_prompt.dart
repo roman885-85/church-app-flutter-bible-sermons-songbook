@@ -79,7 +79,7 @@ class UpdateDialog extends StatelessWidget {
                   style: TextStyle(color: p.mutedForeground, fontSize: 13)),
               if (info.notes.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text(info.notes, style: const TextStyle(height: 1.45)),
+                Text(plainNotes(info.notes), style: const TextStyle(height: 1.45)),
               ],
               if (Platform.isIOS) ...[
                 const SizedBox(height: 12),

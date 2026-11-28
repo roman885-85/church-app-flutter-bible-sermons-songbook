@@ -11,7 +11,7 @@
 
 | Запит | Що віддає |
 | --- | --- |
-| `GET /config[?lang=ru\|en]` | усе про церкву на старті: `church` (назва, логотип), `contacts`, `service` (час богослужіння), `siteUrl`, `verses` (вірші дня), `live` (ефір: `enabled`, `endpoint`, `channelUrl`, тексти заглушки), `donation` (реквізити, `pageUrl`, `onlinePayment`). Мова — `lang`; чого нема в словнику — українською |
+| `GET /config[?lang=ru\|en]` | усе про церкву на старті: `church` (назва, логотип), `contacts`, `service` (час богослужіння), `siteUrl`, `verses` (вірші дня), `live` (ефір: `enabled`, `endpoint`, `channelUrl`, тексти заглушки), `donation` (реквізити, `pageUrl`, `onlinePayment`), `menu` (меню сайту: `label`, `href`, `children` — з 1.0.17; немає — застосунок бере вбудоване). Мова — `lang`; чого нема в словнику — українською |
 | `GET /sermons` | уся фонотека одним списком (без описів): `sermons[]` (`id`, `title`, `preacher`, `date`, `duration`, `audioUrl`, `coverUrl`, `books`, `topics`, `isReading`, `url`, `videoId`) + довідники `preachers`, `books`, `topics`. Застосунок фільтрує сам, у тому числі без мережі |
 | `GET /sermons/{id}` | опис проповіді, інформація про проповідника, `byPreacher`, `byBook` («схожі») |
 | `GET /videos`, `GET /videos/{kind}/{slug}` | відео з каналу YouTube церкви: останні й розділи (проповідники, серії, книги Біблії); ролики розділу |

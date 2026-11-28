@@ -60,7 +60,7 @@ class _SongScreenState extends State<SongScreen> {
     final song = widget.songs[_index];
     return Scaffold(
       appBar: AppBar(
-        title: Text('№ ${song.number}'),
+        title: ScreenTitle('№ ${song.number}'),
         actions: [
           IconButton(icon: const Icon(Icons.text_decrease), tooltip: tr('Менший текст'), onPressed: () => _setFont(_font - 2)),
           IconButton(icon: const Icon(Icons.text_increase), tooltip: tr('Більший текст'), onPressed: () => _setFont(_font + 2)),
@@ -274,7 +274,7 @@ class NotesZoom extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.white,
-        appBar: AppBar(title: Text(tr('Ноти'))),
+        appBar: AppBar(title: ScreenTitle(tr('Ноти'))),
         body: InteractiveViewer(
           maxScale: 5,
           child: Center(child: NetImage(url, fit: BoxFit.contain, radius: 0, icon: Icons.queue_music)),

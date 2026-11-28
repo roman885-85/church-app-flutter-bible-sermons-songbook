@@ -450,7 +450,7 @@ class _BibleScreenState extends State<BibleScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('Біблія')),
+        title: ScreenTitle(tr('Біблія')),
         // Угорі — як в інших розділах: «Ефір», пошук (тут — у тексті Біблії) і повне
         // меню; паралельний переклад і розмір тексту — у «⋮».
         actions: [

@@ -196,7 +196,7 @@ class _SermonsScreenState extends State<SermonsScreen> {
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(tr('Проповіді')),
+          title: ScreenTitle(tr('Проповіді')),
           actions: topActions(context, before: const [AlertsBell(kind: AlertKind.sermons)]),
           bottom: TabBar(
             isScrollable: true,

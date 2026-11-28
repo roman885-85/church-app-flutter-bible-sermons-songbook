@@ -32,7 +32,7 @@ class LiveScreen extends StatelessWidget {
     final lastService = state.videos?.latest.where((v) => v.isService).firstOrNull;
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Прямий ефір'))),
+      appBar: AppBar(title: ScreenTitle(tr('Прямий ефір'))),
       body: RefreshIndicator(
         onRefresh: live.poll,
         child: ListView(padding: const EdgeInsets.all(20), children: [

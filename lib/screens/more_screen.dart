@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api.dart';
+import '../api/models.dart';
 import '../services/app_state.dart';
 import '../services/library.dart';
 import '../services/live.dart';
@@ -17,6 +18,7 @@ import 'library_screen.dart';
 import 'live_screen.dart';
 import 'news_screen.dart';
 import 'notes_screen.dart';
+import 'search_screen.dart';
 import 'shell.dart';
 import '../i18n.dart';
 
@@ -33,12 +35,10 @@ class MoreScreen extends StatelessWidget {
     final alerts = context.watch<LiveAlertsService>();
 
     void push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-    // Розділ унизу (1 Проповіді · 2 Відео · 3 Біблія · 4 Пісенник); для «Відео» — ще й вкладка в ньому.
-    void section(int tab, {String? video}) => ShellScope.maybeOf(context)?.openSection(tab, videoSection: video);
-    void site(String path) => openExternal(context, Api.pageUrl(path));
+    final siteMenu = (config?.menu.isNotEmpty ?? false) ? config!.menu : _fallbackMenu;
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Меню'))),
+      appBar: AppBar(title: ScreenTitle(tr('Меню'))),
       body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
@@ -55,9 +55,10 @@ class MoreScreen extends StatelessWidget {
             ),
           ]),
         ),
-        // Пункти — ті самі, що в меню сайту (baptist.com.ua): верхні, «Проповіді» й «Наші ресурси».
-        // Де в застосунку є свій екран чи вкладка — відкриваємо їх; «Про церкву» й «Програми для служіння»
-        // живуть лише на сайті — відкриваємо сторінку сайту мовою застосунку.
+        // Пункти — з меню сайту (config.menu; його впорядковують в адмінці сайту), так само, як у мобільному
+        // меню сайту (components/mobile/menu-sheet.tsx): угорі ефір і пожертва, далі пункти верхнього рівня,
+        // а кожне підменю — окрема група із заголовком. Новий пункт на сайті з'являється тут сам.
+        // Поки сайт меню не віддає (або відповідь із кешу старої версії) — вбудоване `_fallbackMenu`.
         _Group(children: [
           ListTile(
             leading: Icon(Icons.live_tv_outlined, color: live.isLive ? const Color(0xFFD93025) : null),
@@ -65,34 +66,12 @@ class MoreScreen extends StatelessWidget {
             trailing: live.isLive ? const LiveBadge() : const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const LiveScreen())),
           ),
-          _MenuRow(Icons.article_outlined, tr('Новини'), () => push(const NewsScreen())),
-          _MenuRow(Icons.church_outlined, tr('Про церкву'), () => site('/about'), external: true),
           _MenuRow(Icons.volunteer_activism_outlined, tr('Пожертвування'), () => push(const DonationScreen())),
-          _MenuRow(Icons.place_outlined, tr('Контакти й розклад'), () => push(const ContactsScreen())),
+          for (final entry in siteMenu.where((e) => e.children.isEmpty)) ?_SiteRow.of(entry),
         ]),
-        _Group(title: tr('Проповіді'), children: [
-          _MenuRow(Icons.smart_display_outlined, tr('Усі проповіді'), () => section(2, video: 'latest')),
-          _MenuRow(Icons.headphones_outlined, tr('Аудіо-проповіді'), () => section(1)),
-          _MenuRow(Icons.collections_bookmark_outlined, tr('Серії проповідей'), () => section(2, video: 'series')),
-          _MenuRow(Icons.person_outline, tr('Проповідники'), () => section(2, video: 'preachers')),
-          _MenuRow(Icons.auto_stories_outlined, tr('Вивчення книг Біблії'), () => section(2, video: 'bible-books')),
-          _MenuRow(Icons.library_books_outlined, tr('Фонотека'), () => section(1)),
-        ]),
-        _Group(title: tr('Наші ресурси'), children: [
-          _MenuRow(Icons.description_outlined, tr('Статті'), () => push(const NewsScreen(initialTab: 1))),
-          _MenuRow(Icons.photo_library_outlined, tr('Фото'), () => push(const NewsScreen(initialTab: 2))),
-          _MenuRow(Icons.ondemand_video_outlined, tr('Відеоматеріали'), () => section(2, video: 'collections')),
-          _MenuRow(Icons.menu_book_outlined, tr('Читання та вивчення Біблії'), () => section(3)),
-          _MenuRow(Icons.library_music_outlined, tr('Пісенник'), () => section(4)),
-          ListTile(
-            leading: const Icon(Icons.queue_music_outlined),
-            title: Text(tr('Ноти')),
-            subtitle: Text(tr('Гімни з відкритих джерел: сторінки, запис, PDF')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => push(const NotesScreen()),
-          ),
-          _MenuRow(Icons.apps_outlined, tr('Програми для служіння'), () => site('/programs'), external: true),
-        ]),
+        for (final group in siteMenu.where((e) => e.children.isNotEmpty))
+          if (group.children.map(_SiteRow.of).nonNulls.toList() case final rows when rows.isNotEmpty)
+            _Group(title: tr(group.label), children: rows),
         // Чотири перемикачі сповіщень із поясненнями — на окремому екрані: при великому шрифті телефона вони
         // займали півтора екрана меню (власник 21.11.2026: «оптимизируй меню, если нужно»). Тут — один рядок
         // зі станом, щоб було видно, що ввімкнено, і куди натиснути.
@@ -248,7 +227,7 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = context.watch<AppState>().config;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Сповіщення'))),
+      appBar: AppBar(title: ScreenTitle(tr('Сповіщення'))),
       body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         _Group(children: [
           if (config?.live.enabled ?? true)
@@ -314,6 +293,117 @@ Future<void> _chooseLanguage(BuildContext context) async {
   await lang.setChoice(chosen == 'system' ? null : chosen);
 }
 
+/// Меню сайту, яким воно було 28.11.2026, — на випадок, коли сайт ще не віддає своє (`config.menu`).
+const _fallbackMenu = [
+  MenuEntry('Новини', '/news'),
+  MenuEntry('Проповіді', '/videos', [
+    MenuEntry('Усі проповіді', '/videos'),
+    MenuEntry('Аудіо-проповіді', '/sermons'),
+    MenuEntry('Серії проповідей', '/videos/series'),
+    MenuEntry('Проповідники', '/videos/preachers'),
+    MenuEntry('Вивчення книг Біблії', '/videos/bible-books'),
+    MenuEntry('Фонотека', '/player'),
+  ]),
+  MenuEntry('Наші ресурси', '/articles', [
+    MenuEntry('Статті', '/articles'),
+    MenuEntry('Фото', '/photos'),
+    MenuEntry('Відеоматеріали', '/section/videos'),
+    MenuEntry('Читання та вивчення Біблії', '/bible'),
+    MenuEntry('Пісенник', '/songbook'),
+    MenuEntry('Ноти', '/notes'),
+    MenuEntry('Програми для служіння', '/programs'),
+  ]),
+  MenuEntry('Про церкву', '/about'),
+  MenuEntry('Контакти', '/contacts'),
+];
+
+/// Що відкриває пункт меню сайту: значок і дія; `external` — сторінка сайту чи інша адреса в браузері.
+class MenuTarget {
+  const MenuTarget(this.icon, this.open, {this.external = false});
+  final IconData icon;
+  final void Function(BuildContext context) open;
+  final bool external;
+}
+
+void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+/// Розділ унизу (1 Проповіді · 2 Відео · 3 Біблія · 4 Пісенник); для «Відео» — ще й вкладка в ньому.
+void _section(BuildContext context, int tab, {String? video}) => ShellScope.maybeOf(context)?.openSection(tab, videoSection: video);
+
+/// Адреса пункту меню сайту → свій екран чи вкладка застосунку, а чого в застосунку немає («Про церкву»,
+/// «Програми для служіння», нові сторінки з адмінки) — сторінка сайту мовою застосунку.
+/// null — пункт у меню застосунку не потрібен: головна й ефір уже є, пожертва й сповіщення — окремо,
+/// `/app` — це сам застосунок.
+MenuTarget? menuTarget(String href) {
+  final h = href.trim();
+  if (h.isEmpty) return null;
+  if (h.startsWith('http://') || h.startsWith('https://')) {
+    return MenuTarget(Icons.public, (c) => openExternal(c, h), external: true);
+  }
+  if (!h.startsWith('/')) return null;
+  final path = h.split('#').first.split('?').first.replaceFirst(RegExp(r'/+$'), '');
+  if (h.contains('donate')) return null;
+  switch (path) {
+    case '':
+    case '/live':
+    case '/app':
+    case '/notifications':
+      return null;
+    case '/news':
+      return MenuTarget(Icons.article_outlined, (c) => _push(c, const NewsScreen()));
+    case '/articles':
+      return MenuTarget(Icons.description_outlined, (c) => _push(c, const NewsScreen(initialTab: 1)));
+    case '/photos':
+      return MenuTarget(Icons.photo_library_outlined, (c) => _push(c, const NewsScreen(initialTab: 2)));
+    case '/sermons':
+      return MenuTarget(Icons.headphones_outlined, (c) => _section(c, 1));
+    case '/player':
+      return MenuTarget(Icons.library_books_outlined, (c) => _section(c, 1));
+    case '/videos':
+      return MenuTarget(Icons.smart_display_outlined, (c) => _section(c, 2, video: 'latest'));
+    case '/videos/series':
+      return MenuTarget(Icons.collections_bookmark_outlined, (c) => _section(c, 2, video: 'series'));
+    case '/videos/preachers':
+      return MenuTarget(Icons.person_outline, (c) => _section(c, 2, video: 'preachers'));
+    case '/videos/bible-books':
+      return MenuTarget(Icons.auto_stories_outlined, (c) => _section(c, 2, video: 'bible-books'));
+    case '/section/videos':
+      return MenuTarget(Icons.ondemand_video_outlined, (c) => _section(c, 2, video: 'collections'));
+    case '/bible':
+      return MenuTarget(Icons.menu_book_outlined, (c) => _section(c, 3));
+    case '/songbook':
+      return MenuTarget(Icons.library_music_outlined, (c) => _section(c, 4));
+    case '/notes':
+      return MenuTarget(Icons.queue_music_outlined, (c) => _push(c, const NotesScreen()));
+    case '/contacts':
+      return MenuTarget(Icons.place_outlined, (c) => _push(c, const ContactsScreen()));
+    case '/search':
+      return MenuTarget(Icons.search, (c) => _push(c, const SearchScreen()));
+  }
+  final icon = switch (path) {
+    '/about' => Icons.church_outlined,
+    '/programs' => Icons.apps_outlined,
+    _ => Icons.public,
+  };
+  return MenuTarget(icon, (c) => openExternal(c, Api.pageUrl(path)), external: true);
+}
+
+/// Рядок меню з пункту меню сайту.
+class _SiteRow extends StatelessWidget {
+  const _SiteRow(this.entry, this.target);
+  final MenuEntry entry;
+  final MenuTarget target;
+
+  static _SiteRow? of(MenuEntry entry) {
+    final target = menuTarget(entry.href);
+    return target == null ? null : _SiteRow(entry, target);
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _MenuRow(target.icon, tr(entry.label), () => target.open(context), external: target.external);
+}
+
 /// Рядок меню: значок, назва й стрілка (для сторінки сайту — «відкрити зовні»).
 class _MenuRow extends StatelessWidget {
   const _MenuRow(this.icon, this.title, this.onTap, {this.external = false});
@@ -325,7 +415,7 @@ class _MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         leading: Icon(icon),
-        title: Text(title),
+        title: WholeWordsText(title),
         trailing: Icon(external ? Icons.open_in_new : Icons.chevron_right, size: external ? 20 : null),
         onTap: onTap,
       );

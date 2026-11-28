@@ -25,7 +25,7 @@ class NewsScreen extends StatelessWidget {
         initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
-            title: Text(tr('Новини та статті')),
+            title: ScreenTitle(tr('Новини та статті')),
             actions: const [AlertsBell(kind: AlertKind.news)],
             // Три вкладки однакової ширини, поки шрифт звичайний; при великому — за шириною слова
             // (інакше «Новости» обрізається по краю вкладки).

@@ -75,7 +75,7 @@ class _VideoScreenState extends State<VideoScreen> with WidgetsBindingObserver {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.live ? tr('Пряма трансляція') : tr('Відео'), style: const TextStyle(fontSize: 22)),
+        title: ScreenTitle(widget.live ? tr('Пряма трансляція') : tr('Відео'), style: const TextStyle(fontSize: 22)),
         actions: [
           IconButton(
             tooltip: tr('Поділитися'),

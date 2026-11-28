@@ -77,7 +77,7 @@ class VideosScreen extends StatelessWidget {
 
     if (videos == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(tr('Відео')), actions: actions),
+        appBar: AppBar(title: ScreenTitle(tr('Відео')), actions: actions),
         body: state.videosError != null
             ? ErrorView(message: state.videosError!, onRetry: state.refresh)
             : LoadingView(label: tr('Завантажуємо відео…')),
@@ -110,7 +110,7 @@ class VideosScreen extends StatelessWidget {
       length: 1 + sections.length,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(tr('Відео')),
+          title: ScreenTitle(tr('Відео')),
           actions: actions,
           bottom: TabBar(
             isScrollable: true,

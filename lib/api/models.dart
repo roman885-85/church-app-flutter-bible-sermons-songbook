@@ -117,7 +117,12 @@ class AppConfig {
     required this.verses,
     required this.live,
     required this.donation,
+    this.menu = const [],
   });
+
+  /// Меню сайту (з адмінки сайту) — застосунок показує ті самі пункти. Порожнє — сайт ще старий
+  /// або відповідь із кешу до 1.0.17: тоді застосунок бере вбудоване меню (more_screen.dart).
+  final List<MenuEntry> menu;
 
   final String siteUrl;
   final String name;
@@ -157,8 +162,24 @@ class AppConfig {
           .toList(),
       live: LiveSettings.fromJson(Map<String, dynamic>.from((j['live'] as Map?) ?? const {})),
       donation: Donation.fromJson(Map<String, dynamic>.from((j['donation'] as Map?) ?? const {})),
+      menu: MenuEntry.listFrom(j['menu']),
     );
   }
+}
+
+/// Пункт меню сайту: назва й адреса (`/news`, `/videos/series`, `https://…`); у підменю — пункти.
+class MenuEntry {
+  const MenuEntry(this.label, this.href, [this.children = const []]);
+
+  final String label;
+  final String href;
+  final List<MenuEntry> children;
+
+  static List<MenuEntry> listFrom(Object? raw) => [
+        if (raw is List)
+          for (final m in raw.whereType<Map>())
+            if (_s(m['label']).isNotEmpty) MenuEntry(_s(m['label']), _s(m['href']), listFrom(m['children'])),
+      ];
 }
 
 // ── Проповіді ───────────────────────────────────────────────────────────────

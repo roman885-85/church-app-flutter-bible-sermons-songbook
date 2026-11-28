@@ -110,7 +110,7 @@ class _NotesScreenState extends State<NotesScreen> {
     final p = context.palette;
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('Ноти')),
+        title: ScreenTitle(tr('Ноти')),
         actions: topActions(context),
       ),
       body: Column(children: [

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -102,6 +104,96 @@ class EmptyView extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// Заголовок екрана вгорі (AppBar): при великому шрифті телефона не обрізається «Новости и ст…», а
+/// стискається, щоб уміститись цілим. Більший за 130 % він не стає — інакше шапка з'їдала б пів екрана.
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(text, style: style, maxLines: 1),
+        ),
+      );
+}
+
+/// Текст, у якому жодне слово не рветься посеред («Видеоматериал-ы»): коли найдовше слово ширше за
+/// місце (великий шрифт телефона), шрифт зменшується рівно настільки, щоб воно вмістилось; між словами
+/// текст переноситься як завжди. Розмір рахується вже з масштабом телефона (Android 14 масштабує нелінійно).
+class WholeWordsText extends StatelessWidget {
+  const WholeWordsText(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    // Одне слово (адреса пошти, «Видеоматериалы») — просто стиснути, коли не вміщується: точно й без замірів.
+    if (!text.trim().contains(RegExp(r'\s'))) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(text, style: style, maxLines: 1),
+      );
+    }
+    return OnFontsChange(builder: (context) => _measured(context));
+  }
+
+  Widget _measured(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final base = DefaultTextStyle.of(context).style.merge(style);
+        final scaler = MediaQuery.textScalerOf(context);
+        var widest = 0.0;
+        for (final word in text.split(RegExp(r'\s+'))) {
+          if (word.isEmpty) continue;
+          final painter = TextPainter(text: TextSpan(text: word, style: base), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)
+            ..layout();
+          widest = math.max(widest, painter.width);
+          painter.dispose();
+        }
+        if (!box.maxWidth.isFinite || widest <= box.maxWidth) return Text(text, style: style);
+        final size = scaler.scale(base.fontSize ?? 14) * box.maxWidth / widest * 0.98;
+        return Text(text, style: (style ?? const TextStyle()).copyWith(fontSize: size), textScaler: TextScaler.noScaling);
+      });
+}
+
+/// Перебудовує [builder], коли дозавантажився шрифт: Jost і Cormorant (google_fonts) приходять уже після
+/// першого кадру, і виміряне запасним шрифтом застаріває — без цього текст, що «вміщувався», після
+/// підміни шрифту рвався посеред слова.
+class OnFontsChange extends StatefulWidget {
+  const OnFontsChange({super.key, required this.builder});
+  final WidgetBuilder builder;
+
+  @override
+  State<OnFontsChange> createState() => _OnFontsChangeState();
+}
+
+class _OnFontsChangeState extends State<OnFontsChange> {
+  @override
+  void initState() {
+    super.initState();
+    PaintingBinding.instance.systemFonts.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
 }
 
 /// Заголовок розділу на кшталт сайту: дрібний надпис над великою назвою.

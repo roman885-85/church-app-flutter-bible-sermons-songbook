@@ -21,7 +21,7 @@ class LibraryScreen extends StatelessWidget {
       initialIndex: initialTab,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(tr('Моя фонотека')),
+          title: ScreenTitle(tr('Моя фонотека')),
           // При великому шрифті вкладки йдуть за шириною слова, а не фіксованою третиною екрана.
           bottom: TabBar(
             isScrollable: MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15,

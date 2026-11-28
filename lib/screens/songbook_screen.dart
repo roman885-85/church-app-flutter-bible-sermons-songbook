@@ -161,7 +161,7 @@ class _SongbookScreenState extends State<SongbookScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Пісенник')), actions: topActions(context)),
+      appBar: AppBar(title: ScreenTitle(tr('Пісенник')), actions: topActions(context)),
       body: Column(children: [
         // Збірник — такою самою кнопкою вибору, як книга й переклад у Біблії.
         if (books.length > 1)

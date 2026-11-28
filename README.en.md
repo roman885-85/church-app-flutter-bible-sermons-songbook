@@ -63,7 +63,7 @@ Requires Flutter 3.47+ (Dart 3.13), JDK 17 and the Android SDK. `scripts/build-a
 `scripts/release-android.sh` (build, signature check, GitHub release) work on macOS and Linux; on Windows use the command above.
 
 **The signing key is not in the repository.** Point `CHURCH_APP_KEY_DIR` (default `~/.church-app-key`) at a folder with `key.properties`
-and, optionally, `google-services.json` (Firebase, for instant push; without it the app falls back to alarms; in the published 1.0.13–1.0.15 builds FCM is not enabled in the APK — see [limitations](docs/ПОВНИЙ-ОПИС.md#обмеження-й-відомі-особливості)). Without a key the build is
+and, optionally, `google-services.json` (Firebase, for instant push; without it the app falls back to alarms; in releases 1.0.13–1.0.16 FCM was not enabled in the APK; fixed in 1.0.17). Without a key the build is
 signed with the debug key — fine for your own phone, but it will not accept GitHub updates. Lose the key and every installed copy
 stops updating: keep a separate backup.
 

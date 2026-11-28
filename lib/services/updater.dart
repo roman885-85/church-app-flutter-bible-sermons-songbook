@@ -24,6 +24,29 @@ class UpdateInfo {
 
 enum UpdatePhase { idle, downloading, installing, failed }
 
+/// Опис випуску для вікна «Доступне оновлення»: лише коротка частина до рядка `---` і без розмітки
+/// Markdown (`##`, `**`, `` ` ``, посилання) — розгорнутий опис на GitHub людям у вікні не потрібен,
+/// а знаки розмітки там видно як є. Те саме, що `plainNotes` на сайті (lib/app-release.ts).
+String plainNotes(String body, {int max = 1200}) {
+  var text = body.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final cut = RegExp(r'^\s*-{3,}\s*$', multiLine: true).firstMatch(text);
+  if (cut != null) text = text.substring(0, cut.start);
+  text = text
+      .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '')
+      .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!)
+      .replaceAll(RegExp(r'^\s{0,3}#{1,6}\s*', multiLine: true), '')
+      .replaceAllMapped(RegExp(r'(\*\*|__)(.+?)\1'), (m) => m[2]!)
+      .replaceAllMapped(RegExp(r'`([^`]*)`'), (m) => m[1]!)
+      .replaceAll(RegExp(r'^\s*[-*]\s+', multiLine: true), '• ')
+      .replaceAll(RegExp(r'[ \t]+$', multiLine: true), '')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+  if (text.length <= max) return text;
+  final head = text.substring(0, max);
+  final line = head.lastIndexOf('\n');
+  return '${(line > max / 2 ? head.substring(0, line) : head).trimRight()}…';
+}
+
 /// Оновлення застосунку з релізів відкритого репозиторію на GitHub.
 ///
 /// Спершу питаємо GitHub напряму (`releases/latest` репозиторію [repo]): без ключа,

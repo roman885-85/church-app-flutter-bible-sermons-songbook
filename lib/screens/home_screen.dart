@@ -252,7 +252,7 @@ class _QuickTiles extends StatelessWidget {
       (Icons.volunteer_activism_outlined, tr('Пожертва'), () => push(const DonationScreen()), false),
       (Icons.place_outlined, tr('Контакти'), () => push(const ContactsScreen()), false),
     ];
-    return LayoutBuilder(builder: (context, box) {
+    return OnFontsChange(builder: (context) => LayoutBuilder(builder: (context, box) {
       final labelScale = _labelScale(context, box.maxWidth, [for (final t in tiles) t.$2]);
       return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
@@ -289,7 +289,7 @@ class _QuickTiles extends StatelessWidget {
           ),
       ]),
     );
-    });
+    }));
   }
 
   /// Спільний множник розміру підписів: 1, поки найдовше слово вміщується в плитку, інакше менше.
@@ -331,10 +331,23 @@ class _ServiceCard extends StatelessWidget {
                 Text(tr('ЗАПРОШУЄМО НА БОГОСЛУЖІННЯ'),
                     style: TextStyle(fontSize: 11, letterSpacing: 1.6, color: p.primaryForeground.withValues(alpha: 0.8))),
                 const SizedBox(height: 6),
-                Text(
-                  c != null && c.serviceDay.isNotEmpty ? '${c.serviceDay} · ${c.serviceTime}' : tr('Неділя · 10:00'),
-                  style: heading(context, size: 28, color: p.primaryForeground),
-                ),
+                // «Неділя · 10:00» одним рядком, а коли не вміщується (великий шрифт) — день і час двома
+                // рядками без крапки: інакше «·» лишалась висіти в кінці першого рядка.
+                OnFontsChange(builder: (context) => LayoutBuilder(builder: (context, box) {
+                  final day = c != null && c.serviceDay.isNotEmpty ? c.serviceDay : tr('Неділя');
+                  final time = c != null && c.serviceDay.isNotEmpty ? c.serviceTime : '10:00';
+                  final style = heading(context, size: 28, color: p.primaryForeground);
+                  final oneLine = '$day · $time';
+                  final painter = TextPainter(
+                    text: TextSpan(text: oneLine, style: style),
+                    textDirection: TextDirection.ltr,
+                    textScaler: MediaQuery.textScalerOf(context),
+                    maxLines: 1,
+                  )..layout();
+                  final fits = painter.width <= box.maxWidth;
+                  painter.dispose();
+                  return Text(fits ? oneLine : '$day\n$time', style: style);
+                })),
                 const SizedBox(height: 4),
                 Text(tr('Пряма трансляція в застосунку'), style: TextStyle(color: p.primaryForeground.withValues(alpha: 0.85))),
               ]),

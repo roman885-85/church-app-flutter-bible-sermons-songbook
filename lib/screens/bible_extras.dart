@@ -59,7 +59,7 @@ class _BookPickerScreenState extends State<BookPickerScreen> {
       initialIndex: initial < 0 ? 0 : initial,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(tr('Книги Біблії')),
+          title: ScreenTitle(tr('Книги Біблії')),
           bottom: groups.length > 1
               ? TabBar(
                   isScrollable: groups.length > 2,
@@ -155,7 +155,7 @@ class _BibleSearchScreenState extends State<BibleSearchScreen> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Пошук у Біблії'))),
+      appBar: AppBar(title: ScreenTitle(tr('Пошук у Біблії'))),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
