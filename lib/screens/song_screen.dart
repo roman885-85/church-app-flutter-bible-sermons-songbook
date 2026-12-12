@@ -8,7 +8,7 @@ import '../services/library.dart';
 import '../services/player.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/midi_sheet.dart';
+import 'nota_player_screen.dart';
 import '../i18n.dart';
 
 /// Пісня: слова крупно; сусідні пісні — гортанням убік.
@@ -174,7 +174,7 @@ class _SongPage extends StatelessWidget {
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (song.has('midi'))
           FilledButton.tonalIcon(
-            onPressed: () => showMidiSheet(context, bookCode: bookCode, song: song),
+            onPressed: () => openSongMinus(context, bookCode: bookCode, song: song),
             icon: const Icon(Icons.piano, size: 18),
             label: Text(tr('Мінус')),
           ),

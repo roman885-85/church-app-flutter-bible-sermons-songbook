@@ -377,23 +377,38 @@ class _Part extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     final p = context.palette;
+    Widget tile(BuildContext context, int program, String name) => ListTile(
+          leading: Icon(program == choice.program ? Icons.radio_button_checked : Icons.radio_button_off, color: program == choice.program ? p.primary : null),
+          title: Text(tr(name)),
+          onTap: () => Navigator.pop(context, program),
+        );
     final chosen = await showModalBottomSheet<int>(
       context: context,
       useRootNavigator: true,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(tr('{a}: інструмент', {'a': label}), style: heading(context, size: 22)),
-          ),
-          for (final (program, name) in options)
-            ListTile(
-              leading: Icon(program == choice.program ? Icons.radio_button_checked : Icons.radio_button_off, color: program == choice.program ? p.primary : null),
-              title: Text(tr(name)),
-              onTap: () => Navigator.pop(context, program),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+          child: ListView(shrinkWrap: true, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(tr('{a}: інструмент', {'a': label}), style: heading(context, size: 22)),
             ),
-        ]),
+            // «Як у файлі» — зверху, далі інструменти за типом.
+            for (final (program, name) in options)
+              if (program < 0) tile(context, program, name),
+            for (final group in instrumentGroups)
+              if (options.any((o) => o.$1 >= 0 && instrumentGroup(o.$1) == group)) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 2),
+                  child: Text(tr(group).toUpperCase(), style: TextStyle(color: p.mutedForeground, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                ),
+                for (final (program, name) in options)
+                  if (program >= 0 && instrumentGroup(program) == group) tile(context, program, name),
+              ],
+          ]),
+        ),
       ),
     );
     if (chosen != null) onChanged(choice.copyWith(program: chosen, on: true));

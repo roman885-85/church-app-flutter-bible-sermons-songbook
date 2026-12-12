@@ -80,6 +80,7 @@ const int melodyChannel = 1;
 const int accompanimentChannel = 0;
 
 /// −1 — як у файлі пісні. Лише ті програми, що є в усіх трьох банках.
+/// У вікні вибору вони згруповані за типом ([instrumentGroup]) — як на сайті.
 const accompanimentInstruments = <(int, String)>[(-1, 'Рояль (як у файлі)'), (19, 'Орган'), (48, 'Струнні')];
 const melodyInstruments = <(int, String)>[
   (-1, 'Як у файлі'),
@@ -91,6 +92,20 @@ const melodyInstruments = <(int, String)>[
   (57, 'Тромбон'),
   (21, 'Акордеон'),
 ];
+
+/// Тип інструмента за номером General MIDI (назви груп — ті самі, що на сайті).
+String instrumentGroup(int program) => switch (program) {
+      <= 7 || >= 16 && <= 23 => 'Клавішні',
+      >= 24 && <= 39 => 'Гітари',
+      >= 40 && <= 51 => 'Струнні',
+      >= 52 && <= 55 => 'Голоси',
+      >= 56 && <= 63 => 'Мідні духові',
+      >= 64 && <= 79 => "Дерев'яні духові",
+      _ => 'Дзвони й інше',
+    };
+
+/// Порядок типів у вікні вибору.
+const instrumentGroups = ['Клавішні', 'Струнні', 'Гітари', "Дерев'яні духові", 'Мідні духові', 'Голоси', 'Дзвони й інше'];
 
 String instrumentLabel(List<(int, String)> options, int program) =>
     tr(options.where((o) => o.$1 == program).firstOrNull?.$2 ?? options.first.$2);

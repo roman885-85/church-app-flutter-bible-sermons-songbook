@@ -139,7 +139,12 @@ class Song {
     required this.tune,
     required this.parts,
     required this.media,
+    this.nota,
   });
+
+  /// Є ноти Nota: «Мінус» відкриває повний програвач сайту (партії, «Місце гри»).
+  /// null — збірник у телефоні старий, спитаємо сайт.
+  final bool? nota;
 
   final int number;
   final String title;
@@ -174,5 +179,6 @@ class Song {
             .map((m) => SongMedia.fromJson(Map<String, dynamic>.from(m)))
             .where((m) => m.url.isNotEmpty)
             .toList(),
+        nota: j['nota'] is bool ? j['nota'] as bool : null,
       );
 }
