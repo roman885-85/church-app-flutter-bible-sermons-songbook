@@ -17,7 +17,7 @@
 | `GET /videos`, `GET /videos/{kind}/{slug}` | відео з каналу YouTube церкви: останні й розділи (проповідники, серії, книги Біблії); ролики розділу |
 | `GET /news?section=…`, `GET /news/{slug}` | новини, статті, фотозвіти без тексту; текст статті (`html`, `gallery`, `videoId`, `documentUrl`) |
 | `GET /bible` | `translations`, `defaults`, `start`, адреса словника; `GET /bible/{translation}` — книги (`bookNr`, `slug`, `name`, `chapters`); `GET /bible/{translation}/{bookNr}/{chapter}[?parallel=…&commentaries=1]` — вірші, аудіо (`verseStarts` — початки віршів у секундах), коментарі, сусідні глави; `GET /bible/search?q=&t=` — пошук |
-| `GET /songbook` | збірники, їхні налаштування, звуковий банк для синтезатора (`soundfontUrl`); `GET /songbook/{збірник}[?full=1]` — пісні (з `full=1` — з текстами й медіа для роботи без мережі); `GET /songbook/{збірник}/{номер}`; `…/search?q=` |
+| `GET /songbook` | збірники, їхні налаштування, звуковий банк для синтезатора (`soundfontUrl`); `GET /songbook/{збірник}[?full=1]` — пісні (з `full=1` — з текстами й медіа для роботи без мережі); `GET /songbook/{збірник}/{номер}`; `…/search?q=`. Пісня має поле `nota: true\|false` — є інтерактивні ноти; тоді «Мінус» відкриває сторінку `/embed/songbook/{збірник}/{номер}/notes?lang=uk\|ru\|en` |
 | `GET /sheet-music?page=&limit=` | ноти сторінками: `items[]` (`slug`, `title`, `collection`, `pages`, `files`, джерело й ліцензія), `total`, `collections` |
 | `GET /search?q=&limit=` | пошук по всьому: проповіді, новини й статті, пісні |
 | `GET /latest` | по 10 найсвіжіших записів кожного розділу — для сповіщень «є нове» (відео, що йде наживо, позначене `live`) |
