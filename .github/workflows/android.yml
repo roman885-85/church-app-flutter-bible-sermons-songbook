@@ -1,0 +1,98 @@
+# Перевірка й збірка застосунку.
+#
+# - Кожна правка: аналізатор, тести, APK для телефонів (ARM) і для емулятора (x86_64) — файлами збирання.
+# - Вручну (Actions → Run workflow): те саме й програвач нот на емуляторі Android із живим сайтом — справжні дотики,
+#   знімки кожного кроку (scripts/player-check.py). На емуляторі довго, тож не щоразу.
+#
+# Ключа підпису тут немає: APK виходить із debug-підписом і поверх справжнього не встановиться. Справжній ставить власник у
+# себе (docs/ПОВНИЙ-ОПИС.md, «Збірка»). Тому до збірки APK не підпускаємо й чужих дій: лише actions/* і сам Flutter.
+name: Перевірка й збірка
+
+on:
+  push:
+    paths-ignore: ["docs/**", "*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER: 3.47.9
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 --branch "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics > /dev/null
+      - run: flutter pub get
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      # Чотири значення Firebase не секретні — вони є в кожному випущеному APK, звідти їх і беремо.
+      - name: Налаштування миттєвих сповіщень — з попереднього випуску
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --output "$RUNNER_TEMP/previous.apk"
+          python3 scripts/fcm-from-apk.py "$RUNNER_TEMP/previous.apk" "$RUNNER_TEMP/key"
+      - name: APK для телефонів і для емулятора
+        run: |
+          export CHURCH_APP_KEY_DIR="$RUNNER_TEMP/key"
+          mkdir -p out
+          sh scripts/build-android.sh
+          cp build/app/outputs/flutter-apk/app-release.apk out/phone.apk
+          ABIS=android-x64 sh scripts/build-android.sh
+          cp build/app/outputs/flutter-apk/app-release.apk out/emulator.apk
+          sha256sum out/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/
+          retention-days: 14
+
+  player:
+    name: Програвач на емуляторі
+    if: github.event_name == 'workflow_dispatch'
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+      - name: Прискорення емулятора
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          script: python3 scripts/player-check.py out/emulator.apk shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots/
+          retention-days: 14
