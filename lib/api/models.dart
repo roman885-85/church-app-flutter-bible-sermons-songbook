@@ -692,6 +692,7 @@ class SheetMusic {
     required this.files,
     required this.songBook,
     required this.songNumber,
+    this.player = '',
   });
 
   final String slug;
@@ -706,6 +707,9 @@ class SheetMusic {
   final List<SheetFile> files;
   final String songBook;
   final int songNumber;
+
+  /// Сторінка сайту з програвачем цих нот; порожньо — грати нічого.
+  final String player;
 
   bool get hasSong => songBook.isNotEmpty && songNumber > 0;
   SheetFile? fileOf(String kind) {
@@ -730,10 +734,12 @@ class SheetMusic {
       files: (j['files'] is List ? j['files'] as List : const [])
           .whereType<Map>()
           .map((m) => SheetFile.fromJson(Map<String, dynamic>.from(m)))
-          .where((f) => f.url.isNotEmpty)
+          // Той самий програвач сайт кладе ще й серед файлів — для застосунків до 1.0.19.
+          .where((f) => f.url.isNotEmpty && f.url != j['player'])
           .toList(),
       songBook: (song['book'] ?? '').toString(),
       songNumber: (song['number'] as num?)?.toInt() ?? 0,
+      player: (j['player'] ?? '').toString(),
     );
   }
 }

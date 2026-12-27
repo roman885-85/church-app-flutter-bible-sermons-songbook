@@ -38,7 +38,7 @@ All releases are signed with one key (SHA-256 fingerprint `7E:04:96:10:…:9D:73
 | **Videos** | latest from the channel, series, preachers, Bible-book studies; the official YouTube player plus "Listen as audio" (our own audio plays in the background) |
 | **Bible** | book, chapter, translation; **parallel translation**; audio with the current verse highlighted (it keeps reading on its own); commentaries, dictionaries, search by words and references |
 | **Songbook** | whole songbooks stored on the phone — **search by number or words works offline**; big lyrics, swipe between songs, full-screen sheet music, recordings; for songs with notes, the **full web player** (parts, play-position cursor, instruments grouped by type); offline, a **minus-track played by an on-device synthesizer** (FluidSynth): transpose ±6, tempo 50–150 %, melody/accompaniment on or off, instrument, karaoke lyrics |
-| **Sheet music** | the site's "Notes" section: hymns from open sources, search, collections, page viewer |
+| **Sheet music** | the site's "Notes" section: hymns from open sources, search, collections, page viewer; **"Play the notes" opens the same full player** |
 | **Search** | one box for everything: songs, sermons, videos, news and articles |
 | **Notifications** | live-stream start and new content (news, videos, sermons) — separate switches |
 | **Menu** | language, light/dark theme, donations (payment happens on the site's page — the app never sees card data), contacts, check for updates, source code and licenses |

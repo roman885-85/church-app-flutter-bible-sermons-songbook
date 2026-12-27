@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -14,6 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 // й на заблокованому екрані, коли вікно застосунку закрите (just_audio_background).
 class MainActivity : AudioServiceActivity() {
     private var channel: MethodChannel? = null
+    private var screen: MethodChannel? = null
     private var pendingEnable: Triple<MethodChannel.Result, String, String?>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -25,6 +27,15 @@ class MainActivity : AudioServiceActivity() {
         // тут — лише підтвердження, щоб виклик не падав.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ua.com.baptist.church/lang").setMethodCallHandler { call, result ->
             if (call.method == "setLang") result.success(Texts.lang(this)) else result.notImplemented()
+        }
+        // Поки грають ноти, екран не гасне (lib/services/nota_page.dart).
+        screen = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ua.com.baptist.church/screen").also {
+            it.setMethodCallHandler { call, result ->
+                if (call.method != "keepOn") return@setMethodCallHandler result.notImplemented()
+                val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                if (call.arguments == true) window.addFlags(flag) else window.clearFlags(flag)
+                result.success(null)
+            }
         }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ua.com.baptist.church/live_alerts").also {
             it.setMethodCallHandler { call, result ->
@@ -77,6 +88,8 @@ class MainActivity : AudioServiceActivity() {
         // Рушій переживає вікно (грає звук) — не тримаємо в ньому посилання на старе вікно.
         channel?.setMethodCallHandler(null)
         channel = null
+        screen?.setMethodCallHandler(null)
+        screen = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

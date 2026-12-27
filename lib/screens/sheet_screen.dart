@@ -5,11 +5,12 @@ import '../api/api.dart';
 import '../api/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'nota_player_screen.dart';
 import 'song_screen.dart';
 import '../i18n.dart';
 
-/// Одні ноти: сторінки для перегляду (дотик — на весь екран), запис для
-/// прослуховування і оригінальні файли на завантаження — те саме, що на сайті.
+/// Одні ноти: програвач (той самий, що на сайті), сторінки для перегляду (дотик — на весь екран), запис для
+/// прослуховування і оригінальні файли на завантаження.
 class SheetScreen extends StatefulWidget {
   const SheetScreen({super.key, required this.sheet});
 
@@ -67,6 +68,17 @@ class _SheetScreenState extends State<SheetScreen> {
             child: Text(sheet.subtitle, style: TextStyle(color: p.mutedForeground, fontSize: 13, height: 1.4)),
           ),
         const SizedBox(height: 14),
+
+        if (sheet.player.isNotEmpty)
+          FilledButton.icon(
+            onPressed: () {
+              _player?.pause();
+              setState(() => _playing = false);
+              openSheetPlayer(context, sheet);
+            },
+            icon: const Icon(Icons.play_arrow),
+            label: Text(tr('Грати ноти')),
+          ),
 
         if (mp3 != null)
           FilledButton.icon(
