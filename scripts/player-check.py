@@ -6,6 +6,7 @@
 
 Дотики справжні (adb), сайт — живий. Відкриває «Мінус» пісні 5 і твір із розділу «Ноти», натискає «Грати» й дивиться: чи йде
 час, чи грає звук, чи не гасне екран (а на паузі — гасне), чи відкривається колонка інструментів, чи віддає файл «Поділитися».
+У застосунку до 1.0.19 програвач є лише в піснях, а екрана й файлів він не чіпає — там перевіряє тільки гру.
 Знімки кожного кроку — у теку. Потрібен adb (у PATH або ANDROID_HOME/platform-tools).
 """
 import os
@@ -131,38 +132,46 @@ def scroll_to(pattern, wait=2):
     return found
 
 
-def player(name, file=None):
+def player(name, tools=False, file=None):
     """Сторінку програвача відкрито: зіграти, зупинити, відкрити інструменти, віддати файл."""
     find("Грати|Редагувати", 120)
     shot(f"{name}-1-відкрито")
+    # Поки це пишеться, сторінка ще росте, і кнопка поїхала б з-під пальця.
+    until(lambda: find("Готую синтезатор.*|Малю(ю|ємо) ноти.*", 0) is None, 90)
     # Кнопка саме цього програвача: до нього сторінка нот ABC показує простіший, зі своїм «Грати».
     play = scroll_to(TOOLS, 5) and find("Грати", 20)
     if not check(f"{name}: програвач відкрився", bool(play)):
         return
     pressed = time.time()
     tap(play)
-    check(f"{name}: екран не гасне, поки грає", until(awake, 15))
-    time.sleep(1)
+    if NEW:
+        check(f"{name}: екран не гасне, поки грає", until(awake, 15))
+    # Кнопка темна («Грати») → бліда (вантажить записи, «Готуємо…») → темна («Пауза»: грає). Емулятор повільний: сторінка
+    # ще домальовує ноти, і бліднути кнопка починає за кілька секунд — тож чекаємо й на це, інакше натиснули б зарано.
     edge = (play[1] - 60, play[2] + 38)  # край кнопки, поза значком і написом
-    ready = until(lambda: not light(*edge), 120)
+    until(lambda: light(*edge), 25)
+    ready = until(lambda: not light(*edge) and not light(*edge), 180)
     waited = time.time() - pressed
     check(f"{name}: записи завантажились, музика пішла", ready and until(sounding, 15), f"за {waited:.0f} с")
     time.sleep(12)
     shot(f"{name}-2-грає")
     # Та сама кнопка — тепер «Пауза».
     tap(play)
-    check(f"{name}: на паузі екран гасне, як завжди", until(lambda: not awake(), 10))
+    if NEW:
+        check(f"{name}: на паузі екран гасне, як завжди", until(lambda: not awake(), 20))
     check(f"{name}: «Пауза» спинила музику", bool(find("Грати", 30)))
-    clock = find(r"\d+:\d\d", 20)
+    # Годинник під самою кнопкою: на сторінці нот ABC вище стоїть ще один програвач, зі своїм «0:00».
+    clock = min((n for n in screen() if re.fullmatch(r"\d+:\d\d", n[0]) and n[2] > play[2] and n[1] < 540), key=lambda n: n[2], default=None)
     seconds = sum(int(part) * weight for part, weight in zip(clock[0].split(":"), (60, 1))) if clock else 0
     check(f"{name}: музика йшла, поки грала", 8 <= seconds <= 40, clock[0] if clock else "часу не видно")
     shot(f"{name}-3-пауза")
+    if tools:
+        press(TOOLS, 20, f"{name}: кнопка інструментів")
+        check(f"{name}: колонка з інструментами відкрилась", bool(find("Темп", 15)))
+        shot(f"{name}-4-інструменти")
+        press("Закрити", 15, f"{name}: колонка закривається")
     if not file:
         return
-    press(TOOLS, 20, f"{name}: кнопка інструментів")
-    check(f"{name}: колонка з інструментами відкрилась", bool(find("Темп", 15)))
-    shot(f"{name}-4-інструменти")
-    press("Закрити", 15, f"{name}: колонка закривається")
     button = scroll_to(file)
     if check(f"{name}: кнопка «{file}» є", bool(button)):
         shot(f"{name}-5-файли")
@@ -177,6 +186,11 @@ def player(name, file=None):
 
 if apk != "-":
     print(adb("install", "-r", "-g", apk, timeout=300).strip())
+version = re.search(r"versionName=(\d+)\.(\d+)\.(\d+)", shell(f"dumpsys package {APP}"))
+if not version:
+    sys.exit("застосунок не встановлено")
+print("версія застосунку", ".".join(version.groups()))
+NEW = tuple(map(int, version.groups())) >= (1, 0, 19)  # «Грати ноти», екран, файли через «Поділитися»
 shell(f"cmd locale set-app-locales {APP} --user 0 --locales uk-UA")
 shell("settings put system screen_off_timeout 600000; input keyevent 82")
 shell("logcat -c")
@@ -194,14 +208,11 @@ if field:
     time.sleep(1)
     shell("input text 5; input keyevent 66")
     press("Мінус", 60, "пісня 5: кнопка «Мінус»")
-    player("пісня", "MIDI")
+    player("пісня", tools=True, file="MIDI" if NEW else None)
     shell("input keyevent 4")
     check("після виходу звук стих", until(lambda: not sounding(), 15))
     check("після виходу екран гасне, як завжди", not awake())
 
-# ── Розділ «Ноти» ──
-shell(f"am force-stop {APP}")
-shell(f"am start -W -n {APP}/.MainActivity")
 
 def menu_button():
     """«Меню» — крайній правий значок угорі (підпис значка Android тут не віддає)."""
@@ -209,19 +220,31 @@ def menu_button():
     return max(top, key=lambda n: n[1]) if top else None
 
 
-button = None
-until(lambda: globals().update(button=menu_button()) or button, 60)
-if check("кнопка меню є", bool(button)):
-    tap(button)
-    time.sleep(2)
-shot("7-меню")
-notes = None
-for _ in range(8):
-    notes = find("Ноти", 3)
-    if notes:
-        break
-    shell("input swipe 500 1500 500 700 300")
-if check("у меню є «Ноти»", bool(notes)):
+def open_notes():
+    """Меню → «Ноти»."""
+    shell(f"am force-stop {APP}")
+    shell(f"am start -W -n {APP}/.MainActivity")
+    button = None
+    end = time.time() + 60
+    while not button and time.time() < end:
+        button = menu_button()
+    if check("кнопка меню є", bool(button)):
+        tap(button)
+        time.sleep(2)
+    shot("7-меню")
+    notes = None
+    for _ in range(8):
+        notes = find("Ноти", 3)
+        if notes:
+            break
+        shell("input swipe 500 1500 500 700 300")
+    check("у меню є «Ноти»", bool(notes))
+    return notes
+
+
+# ── Розділ «Ноти» ──
+notes = open_notes() if NEW else None
+if notes:
     tap(notes)
     field = press(r".*", 60, "пошук нот", "EditText")
     shell("input text Great%sand%sMighty%sWonder")
@@ -238,7 +261,7 @@ if check("у меню є «Ноти»", bool(notes)):
     shell("input text Come,%sThou%sAlmighty")
     press("Come, Thou Almighty King.*", 60, "твір з нотами ABC знайшовся")
     press("Грати ноти", 60, "ABC: кнопка «Грати ноти»")
-    player("ABC", "PDF")
+    player("ABC", tools=True, file="PDF")
 
 crash = [line for line in shell("logcat -d -s AndroidRuntime:E flutter:E").splitlines() if "FATAL" in line or "Unhandled" in line]
 check("застосунок не падав", not crash, " | ".join(crash[:3]))
