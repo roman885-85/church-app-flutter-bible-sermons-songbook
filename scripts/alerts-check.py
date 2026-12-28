@@ -103,7 +103,9 @@ def notice(number):
 
 
 def arrives(name, number, title, text, page):
-    """Сповіщення з'явилося таким, як треба, а дотик до нього відкриває потрібну сторінку: на ній є всі написи з page."""
+    """Сповіщення з'явилося таким, як треба, а дотик до нього відкриває потрібну сторінку: на ній є всі написи з page.
+
+    Написи однієї картки Android віддає одним рядком («19 грудня 2026⏎Назва»), тож назва буває не на початку."""
     asked = time.time()
     until(lambda: notice(number), 60)
     got = notice(number)
@@ -164,14 +166,19 @@ if settings():
     # ── Почався ефір ──
     check("ефір: застосунок закрито, процесу немає", asleep())
     push(kind="live", live=json.dumps({"id": "check", "title": "Перевірка на емуляторі"}, ensure_ascii=False))
-    arrives("ефір", 7001, "Почалася пряма трансляція", "Перевірка на емуляторі", ["Прямий ефір", "Щойно ефір почнеться.*"])
+    arrives("ефір", 7001, "Почалася пряма трансляція", "Перевірка на емуляторі", ["Прямий ефір", ".*Щойно ефір почнеться.*"])
 
     # ── Нове на сайті ──
-    for name, kind, number, button in (("проповідь", "sermons", 7203, "Слухати"), ("новина", "news", 7201, None), ("відео", "videos", 7202, "Відкрити в YouTube")):
+    # У новини кнопки немає; на головній її назва теж є, але в картці з початком тексту — на самій сторінці лише дата й назва.
+    for name, kind, number, more in (
+        ("проповідь", "sermons", 7203, (".*", "Слухати")),
+        ("новина", "news", 7201, ("",)),
+        ("відео", "videos", 7202, (".*", "Відкрити в YouTube")),
+    ):
         key, title, text, own = newest(kind)
         if check(f"{name}: застосунок закрито, найсвіжіший запис «забуто»", asleep() and forget(kind, key)):
             push(kind=kind)
-            arrives(name, number, title, text, [re.escape(own) + ".*"] + ([button] if button else []))
+            arrives(name, number, title, text, [rf"([^\n]*\n)?{re.escape(own)}{more[0]}", *more[1:]])
 
     # ── Вимкнути ──
     if settings():
