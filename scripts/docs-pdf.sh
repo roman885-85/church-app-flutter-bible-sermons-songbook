@@ -20,9 +20,12 @@ for c in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applic
 done
 [ -n "$CHROME" ] || { echo "Немає Chrome чи Chromium — PDF не зроблено." >&2; exit 1; }
 
-npx --yes markdown-it@14 --linkify "$SRC" > "$TMP/body.html"
+# Посилання на сусідні .md — на GitHub: у PDF відносні стали б шляхами до тек цього комп'ютера й нікуди не вели б.
+BLOB="${REPO_URL:-https://github.com/roman885-85/church-app-flutter-bible-sermons-songbook}/blob/main"
+npx --yes markdown-it@14 --linkify "$SRC" \
+  | sed -E -e "s#<a href=\"\.\./#<a href=\"$BLOB/#g" -e "s#<a href=\"([^\":\#]+\.md)#<a href=\"$BLOB/docs/\1#g" > "$TMP/body.html"
 
-# Сторінка для друку: знімки екрана — відносно docs/ (base), посилання на сусідні .md лишаються текстом-посиланням.
+# Сторінка для друку: знімки екрана — відносно docs/ (base).
 {
   cat <<EOF
 <!doctype html><html lang="uk"><head><meta charset="utf-8"><title>Застосунок церкви «Відродження» — повний опис</title>
