@@ -1,8 +1,8 @@
 # Перевірка й збірка застосунку.
 #
 # - Кожна правка: аналізатор, тести, APK для телефонів (ARM) і для емулятора (x86_64) — файлами збирання.
-# - Вручну (Actions → Run workflow): те саме й програвач нот на емуляторі Android із живим сайтом — справжні дотики,
-#   знімки кожного кроку (scripts/player-check.py). На емуляторі довго, тож не щоразу.
+# - Вручну (Actions → Run workflow) або з позначкою [phone] у коміті: те саме й програвач нот на емуляторі Android із живим
+#   сайтом — справжні дотики, знімки кожного кроку (scripts/player-check.py). На емуляторі довго, тож не щоразу.
 #
 # Ключа підпису тут немає: APK виходить із debug-підписом і поверх справжнього не встановиться. Справжній ставить власник у
 # себе (docs/ПОВНИЙ-ОПИС.md, «Збірка»). Тому до збірки APK не підпускаємо й чужих дій: лише actions/* і сам Flutter.
@@ -66,7 +66,7 @@ jobs:
 
   player:
     name: Програвач на емуляторі
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phone]')
     needs: apk
     runs-on: ubuntu-24.04
     timeout-minutes: 45
