@@ -144,6 +144,10 @@ class MainActivity : AudioServiceActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Телефон прибрав застосунок із пам'яті, а вікно лишилось у «нещодавніх»: дотик до сповіщення оживляє вікно зі
+        // старою дією і одразу дає нову, коли Dart ще завантажується. Слухати її нема кому — відкривалась головна.
+        // Лишаємо дію у вікні: Dart забере її сам (takeLaunchAction).
+        if (!dartReady) return
         val payload = takeOpen(intent) ?: return
         channel?.invokeMethod("open", payload)
     }
