@@ -59,6 +59,9 @@ fi
 [ -f "$KEY_PROPERTIES" ] || { echo "Немає ключа підпису ($KEY_PROPERTIES) — без нього оновлення не встановиться поверх." >&2; exit 1; }
 
 STORE=$(sed -n 's/^storeFile=//p' "$KEY_PROPERTIES")
+# Теку з ключем перенесли з іншого комп'ютера — шлях у key.properties ще старий: сам файл лежить поруч.
+[ -f "$STORE" ] || STORE="$(dirname "$KEY_PROPERTIES")/$(basename "$STORE")"
+[ -f "$STORE" ] || { echo "Немає файла ключа: $STORE." >&2; exit 1; }
 ALIAS=$(sed -n 's/^keyAlias=//p' "$KEY_PROPERTIES")
 # Паролі — лише змінними середовища: у рядку команди їх видно всім програмам.
 KS_PASS=$(sed -n 's/^storePassword=//p' "$KEY_PROPERTIES")
