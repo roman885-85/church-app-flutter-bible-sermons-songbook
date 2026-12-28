@@ -282,7 +282,12 @@ if notes:
     press("Грати ноти", 60, "ABC: кнопка «Грати ноти»")
     player("ABC", tools=True, file="PDF")
 
-crash = [line for line in shell("logcat -d -s AndroidRuntime:E flutter:E ActivityManager:E").splitlines() if "FATAL" in line or "Unhandled" in line or f"ANR in {APP}" in line]
+def crashes(log):
+    """Рядки журналу про падіння самого застосунку: інколи падає й uiautomator («FATAL EXCEPTION: UiAutomation») — це не він."""
+    return [line for line in log.splitlines() if f"Process: {APP}" in line or "Unhandled" in line or f"ANR in {APP}" in line]
+
+
+crash = crashes(shell("logcat -d -s AndroidRuntime:E flutter:E ActivityManager:E"))
 check("застосунок не падав", not crash, " | ".join(crash[:3]))
 print("✗ не пройшло: " + "; ".join(failed) if failed else "✓ програвач застосунку працює")
 sys.exit(1 if failed else 0)
