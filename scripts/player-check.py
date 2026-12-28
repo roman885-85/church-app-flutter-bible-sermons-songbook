@@ -8,84 +8,15 @@
 час, чи грає звук, чи не гасне екран (а на паузі — гасне), чи відкривається колонка інструментів, чи віддає файл «Поділитися»
 (MIDI, MP3 цілого твору, PDF).
 У застосунку до 1.0.19 програвач є лише в піснях, а екрана й файлів він не чіпає — там перевіряє тільки гру.
-Знімки кожного кроку — у теку. Потрібен adb (у PATH або ANDROID_HOME/platform-tools).
+Знімки кожного кроку — у теку.
 """
-import os
 import re
 import struct
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
-from pathlib import Path
 
-APP = "ua.com.baptist.church"
-apk, shots = sys.argv[1], Path(sys.argv[2])
-shots.mkdir(parents=True, exist_ok=True)
-ADB = next((p for p in [os.path.join(os.environ.get("ANDROID_HOME", ""), "platform-tools", "adb")] if os.path.exists(p)), "adb")
-failed = []
-
-
-def adb(*args, timeout=60):
-    done = subprocess.run([ADB, *args], capture_output=True, timeout=timeout)
-    return done.stdout.decode("utf-8", "replace")
-
-
-def shell(command, timeout=60):
-    return adb("shell", command, timeout=timeout)
-
-
-def check(name, ok, extra=""):
-    print(("✓" if ok else "✗"), name + (f" — {extra}" if extra else ""), flush=True)
-    if not ok:
-        failed.append(name)
-    return ok
-
-
-def shot(name):
-    done = subprocess.run([ADB, "exec-out", "screencap", "-p"], capture_output=True, timeout=60)
-    (shots / f"{name}.png").write_bytes(done.stdout)
-
-
-def screen():
-    """Написи на екрані: [(текст, x, y, клас)] — центри. Поки екран рухається, опису немає — тоді порожньо."""
-    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", timeout=40)
-    text = adb("exec-out", "cat", "/sdcard/ui.xml")
-    try:
-        root = ET.fromstring(text[text.index("<") :])
-    except (ValueError, ET.ParseError):
-        return []
-    out = []
-    for node in root.iter("node"):
-        x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds", "[0,0][0,0]")))
-        if x2 > x1 and y2 > y1:
-            out.append((node.get("text") or node.get("content-desc") or "", (x1 + x2) // 2, (y1 + y2) // 2, node.get("class", "")))
-    # Повільний емулятор: «Pixel Launcher isn't responding» накриває наш застосунок — чуже вікно закриваємо. Про сам
-    # застосунок таке вікно лишається: далі перевірка не пройде, і воно буде на знімку.
-    frozen = next((n[0] for n in out if re.fullmatch(r".+ (isn.t responding|keeps stopping)", n[0]) and not n[0].startswith(("Відродження", "Возрождение", "Revival"))), None)
-    close = frozen and next((n for n in out if n[0] == "Close app"), None)
-    if close:
-        print(f"  (закрито системне вікно: {frozen})", flush=True)
-        shell(f"input tap {close[1]} {close[2]}")
-        time.sleep(2)
-        return screen()
-    return out
-
-
-def find(pattern, wait=30, cls=None):
-    """Перший напис, що весь відповідає виразові; чекає до wait секунд."""
-    until = time.time() + wait
-    while True:
-        for text, x, y, kind in screen():
-            if (cls is None or kind.endswith(cls)) and re.fullmatch(pattern, text, re.S):
-                return text, x, y
-        if time.time() > until:
-            return None
-        time.sleep(1)
-
-
-def tap(what):
-    shell(f"input tap {what[1]} {what[2]}")
+from phone import ADB, APP, begin, check, find, finish, menu_item, press, screen, shell, shot, tap, until
 
 
 def light(x, y):
@@ -95,16 +26,6 @@ def light(x, y):
     width, height = struct.unpack("<II", raw[:8])
     at = len(raw) - (height - y) * width * 4 + x * 4
     return sum(raw[at : at + 3]) > 300
-
-
-def press(pattern, wait=30, name=None, cls=None):
-    found = find(pattern, wait, cls)
-    check(name or f"є «{pattern}»", bool(found))
-    if not found:
-        shot(f"немає-{len(failed)}")
-        sys.exit("далі не пройти: " + "; ".join(failed))
-    tap(found)
-    return found
 
 
 def awake():
@@ -117,15 +38,6 @@ def sounding():
     """Чи віддає застосунок звук системі."""
     uid = re.search(r"uid:(\d+)", shell(f"cmd package list packages -U {APP}"))
     return bool(uid) and any(f"u/pid:{uid[1]}/" in line and "state:started" in line for line in shell("dumpsys audio").splitlines())
-
-
-def until(test, wait):
-    end = time.time() + wait
-    while time.time() < end:
-        if test():
-            return True
-        time.sleep(1)
-    return False
 
 
 TOOLS = "Інструменти|.*колонку з інструментами.*"
@@ -198,17 +110,7 @@ def player(name, tools=False, file=None):
         time.sleep(1)
 
 
-if apk != "-":
-    print(adb("install", "-r", "-g", apk, timeout=300).strip())
-version = re.search(r"versionName=(\d+)\.(\d+)\.(\d+)", shell(f"dumpsys package {APP}"))
-if not version:
-    sys.exit("застосунок не встановлено")
-print("версія застосунку", ".".join(version.groups()))
-NEW = tuple(map(int, version.groups())) >= (1, 0, 19)  # «Грати ноти», екран, файли через «Поділитися»
-shell(f"cmd locale set-app-locales {APP} --user 0 --locales uk-UA")
-shell("settings put system screen_off_timeout 600000; input keyevent 82")
-shell("logcat -c")
-shell(f"am force-stop {APP}")
+NEW = begin(sys.argv[1], sys.argv[2]) >= (1, 0, 19)  # «Грати ноти», екран, файли через «Поділитися»
 
 # ── «Мінус» пісні ──
 shell(f"am start -W -a android.intent.action.VIEW -n {APP}/.MainActivity --es open tab:songbook")
@@ -233,36 +135,8 @@ if field:
     check("після виходу екран гасне, як завжди", not awake())
 
 
-def menu_button():
-    """«Меню» — крайній правий значок угорі (підпис значка Android тут не віддає)."""
-    top = [n for n in screen() if n[3].endswith("Button") and n[2] < 300]
-    return max(top, key=lambda n: n[1]) if top else None
-
-
-def open_notes():
-    """Меню → «Ноти»."""
-    shell(f"am force-stop {APP}")
-    shell(f"am start -W -n {APP}/.MainActivity")
-    button = None
-    end = time.time() + 60
-    while not button and time.time() < end:
-        button = menu_button()
-    if check("кнопка меню є", bool(button)):
-        tap(button)
-        time.sleep(2)
-    shot("7-меню")
-    notes = None
-    for _ in range(8):
-        notes = find("Ноти", 3)
-        if notes:
-            break
-        shell("input swipe 500 1500 500 700 300")
-    check("у меню є «Ноти»", bool(notes))
-    return notes
-
-
 # ── Розділ «Ноти» ──
-notes = open_notes() if NEW else None
+notes = menu_item("Ноти") if NEW else None
 if notes:
     tap(notes)
     field = press(r".*", 60, "пошук нот", "EditText")
@@ -282,12 +156,4 @@ if notes:
     press("Грати ноти", 60, "ABC: кнопка «Грати ноти»")
     player("ABC", tools=True, file="PDF")
 
-def crashes(log):
-    """Рядки журналу про падіння самого застосунку: інколи падає й uiautomator («FATAL EXCEPTION: UiAutomation») — це не він."""
-    return [line for line in log.splitlines() if f"Process: {APP}" in line or "Unhandled" in line or f"ANR in {APP}" in line]
-
-
-crash = crashes(shell("logcat -d -s AndroidRuntime:E flutter:E ActivityManager:E"))
-check("застосунок не падав", not crash, " | ".join(crash[:3]))
-print("✗ не пройшло: " + "; ".join(failed) if failed else "✓ програвач застосунку працює")
-sys.exit(1 if failed else 0)
+finish("програвач застосунку працює")

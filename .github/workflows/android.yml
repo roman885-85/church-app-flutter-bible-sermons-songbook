@@ -1,9 +1,10 @@
 # Перевірка й збірка застосунку.
 #
 # - Кожна правка: аналізатор, тести, APK для телефонів (ARM) і для емулятора (x86_64) — файлами збирання.
-# - Вручну (Actions → Run workflow) або з позначкою [phone] у коміті: те саме й програвач нот на емуляторі Android із живим
-#   сайтом — справжні дотики, знімки кожного кроку (scripts/player-check.py). Окремо — нова збірка й остання випущена: та,
-#   що вже на телефонах, відкриває той самий сайт. На емуляторі довго, тож не щоразу.
+# - Вручну (Actions → Run workflow) або з позначкою [phone] у коміті: те саме й емулятор Android із живим сайтом — справжні
+#   дотики, знімки кожного кроку. Програвач нот — scripts/player-check.py, сповіщення — scripts/alerts-check.py (людям при
+#   цьому нічого не надходить). Окремо — нова збірка й остання випущена: та, що вже на телефонах, відкриває той самий сайт.
+#   На емуляторі довго, тож не щоразу.
 #
 # Ключа підпису тут немає: APK виходить із debug-підписом і поверх справжнього не встановиться. Справжній ставить власник у
 # себе (docs/ПОВНИЙ-ОПИС.md, «Збірка»). Тому до збірки APK не підпускаємо й чужих дій: лише actions/* і сам Flutter.
@@ -65,14 +66,16 @@ jobs:
           path: out/
           retention-days: 14
 
-  player:
-    name: Програвач на емуляторі — ${{ matrix.name }}
+  phone:
+    name: На емуляторі — ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: нова збірка, apk: out/emulator.apk, shots: shots }
-          - { name: випущена версія, apk: out/released.apk, shots: shots-released }
+          - { name: "програвач, нова збірка", check: player, apk: out/emulator.apk, shots: shots }
+          - { name: "програвач, випущена версія", check: player, apk: out/released.apk, shots: shots-released }
+          - { name: "сповіщення, нова збірка", check: alerts, apk: out/emulator.apk, shots: shots-alerts }
+          - { name: "сповіщення, випущена версія", check: alerts, apk: out/released.apk, shots: shots-alerts-released }
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phone]')
     needs: apk
     runs-on: ubuntu-24.04
@@ -102,7 +105,7 @@ jobs:
           ram-size: 4096M
           cores: 4
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
-          script: python3 scripts/player-check.py ${{ matrix.apk }} ${{ matrix.shots }}
+          script: python3 scripts/${{ matrix.check }}-check.py ${{ matrix.apk }} ${{ matrix.shots }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
