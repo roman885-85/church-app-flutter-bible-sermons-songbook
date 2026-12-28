@@ -10,6 +10,7 @@
 """
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -76,6 +77,15 @@ def tap(what):
     shell(f"input tap {what[1]} {what[2]}")
 
 
+def light(x, y):
+    """Чи світла точка екрана: поки програвач вантажить записи («Звук… 30%»), його кнопка бліда, грає чи чекає — темна.
+    Знімком, а не написом: поки щось рухається, написів система не віддає."""
+    raw = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True, timeout=60).stdout
+    width, height = struct.unpack("<II", raw[:8])
+    at = len(raw) - (height - y) * width * 4 + x * 4
+    return sum(raw[at : at + 3]) > 300
+
+
 def press(pattern, wait=30, name=None, cls=None):
     found = find(pattern, wait, cls)
     check(name or f"є «{pattern}»", bool(found))
@@ -107,42 +117,60 @@ def until(test, wait):
     return False
 
 
-def player(name, files):
+TOOLS = "Інструменти|.*колонку з інструментами.*"
+
+
+def scroll_to(pattern, wait=2):
+    """Напис, до якого треба прогорнути сторінку, — від самого верху."""
+    shell("input keyevent 122")  # на початок сторінки
+    for _ in range(15):
+        found = find(pattern, wait)
+        if found and found[2] < 2150:  # не під самим краєм екрана
+            return found
+        shell("input keyevent 93")  # сторінка вниз
+    return found
+
+
+def player(name, file=None):
     """Сторінку програвача відкрито: зіграти, зупинити, відкрити інструменти, віддати файл."""
-    play = find("Грати", 120)
+    find("Грати|Редагувати", 120)
     shot(f"{name}-1-відкрито")
+    # Кнопка саме цього програвача: до нього сторінка нот ABC показує простіший, зі своїм «Грати».
+    play = scroll_to(TOOLS, 5) and find("Грати", 20)
     if not check(f"{name}: програвач відкрився", bool(play)):
         return
+    pressed = time.time()
     tap(play)
-    check(f"{name}: «Грати» — звук пішов", until(sounding, 90))
     check(f"{name}: екран не гасне, поки грає", until(awake, 15))
-    time.sleep(15)
+    time.sleep(1)
+    edge = (play[1] - 60, play[2] + 38)  # край кнопки, поза значком і написом
+    ready = until(lambda: not light(*edge), 120)
+    waited = time.time() - pressed
+    check(f"{name}: записи завантажились, музика пішла", ready and until(sounding, 15), f"за {waited:.0f} с")
+    time.sleep(12)
     shot(f"{name}-2-грає")
-    # Та сама кнопка — «Пауза». Поки грає, екран рухається, і написів система не віддає.
+    # Та сама кнопка — тепер «Пауза».
     tap(play)
     check(f"{name}: на паузі екран гасне, як завжди", until(lambda: not awake(), 10))
+    check(f"{name}: «Пауза» спинила музику", bool(find("Грати", 30)))
     clock = find(r"\d+:\d\d", 20)
     seconds = sum(int(part) * weight for part, weight in zip(clock[0].split(":"), (60, 1))) if clock else 0
-    check(f"{name}: музика йшла", seconds >= 4, clock[0] if clock else "часу не видно")
+    check(f"{name}: музика йшла, поки грала", 8 <= seconds <= 40, clock[0] if clock else "часу не видно")
     shot(f"{name}-3-пауза")
-    if not files:
+    if not file:
         return
-    press("Інструменти|.*колонку з інструментами.*", 20, f"{name}: кнопка інструментів")
+    press(TOOLS, 20, f"{name}: кнопка інструментів")
     check(f"{name}: колонка з інструментами відкрилась", bool(find("Темп", 15)))
     shot(f"{name}-4-інструменти")
     press("Закрити", 15, f"{name}: колонка закривається")
-    midi = None
-    for _ in range(12):
-        midi = find("MIDI", 2)
-        if midi:
-            break
-        shell("input keyevent 93")  # сторінка вниз
-    if check(f"{name}: «Забрати ноти» є", bool(midi)):
+    button = scroll_to(file)
+    if check(f"{name}: кнопка «{file}» є", bool(button)):
         shot(f"{name}-5-файли")
-        tap(midi)
-        share = until(lambda: re.search(r"(Resumed|mFocusedApp|mCurrentFocus).*(hooser|ntentresolver|esolverActivity)", shell("dumpsys activity activities; dumpsys window")), 30)
+        tap(button)
+        share = until(lambda: re.search(r"(Resumed|mFocusedApp|mCurrentFocus).*(hooser|ntentresolver|esolverActivity)", shell("dumpsys activity activities; dumpsys window")), 60)
+        time.sleep(3)  # вікно ще виїжджає
         shot(f"{name}-6-поділитися")
-        check(f"{name}: MIDI віддано — відкрилось «Поділитися»", bool(share))
+        check(f"{name}: {file} віддано — відкрилось «Поділитися»", bool(share))
         shell("input keyevent 4")
         time.sleep(1)
 
@@ -166,7 +194,7 @@ if field:
     time.sleep(1)
     shell("input text 5; input keyevent 66")
     press("Мінус", 60, "пісня 5: кнопка «Мінус»")
-    player("пісня", files=True)
+    player("пісня", "MIDI")
     shell("input keyevent 4")
     check("після виходу звук стих", until(lambda: not sounding(), 15))
     check("після виходу екран гасне, як завжди", not awake())
@@ -199,7 +227,18 @@ if check("у меню є «Ноти»", bool(notes)):
     shell("input text Great%sand%sMighty%sWonder")
     press("A Great and Mighty Wonder.*", 60, "твір знайшовся")
     press("Грати ноти", 60, "кнопка «Грати ноти»")
-    player("ноти", files=False)
+    player("ноти")
+
+    # Твір, у якого є лише ноти ABC: сторінка інша, програвач той самий, файл — PDF саме того, що на екрані.
+    shell("input keyevent 4")
+    time.sleep(2)
+    shell("input keyevent 4")
+    field = press(r".*", 30, "назад до пошуку нот", "EditText")
+    shell("input keyevent 123; input keyevent " + "67 " * 30)
+    shell("input text Come,%sThou%sAlmighty")
+    press("Come, Thou Almighty King.*", 60, "твір з нотами ABC знайшовся")
+    press("Грати ноти", 60, "ABC: кнопка «Грати ноти»")
+    player("ABC", "PDF")
 
 crash = [line for line in shell("logcat -d -s AndroidRuntime:E flutter:E").splitlines() if "FATAL" in line or "Unhandled" in line]
 check("застосунок не падав", not crash, " | ".join(crash[:3]))
