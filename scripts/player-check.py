@@ -5,7 +5,8 @@
     python3 scripts/player-check.py - <тека знімків>                  — застосунок уже встановлено
 
 Дотики справжні (adb), сайт — живий. Відкриває «Мінус» пісні 5 і твір із розділу «Ноти», натискає «Грати» й дивиться: чи йде
-час, чи грає звук, чи не гасне екран (а на паузі — гасне), чи відкривається колонка інструментів, чи віддає файл «Поділитися».
+час, чи грає звук, чи не гасне екран (а на паузі — гасне), чи відкривається колонка інструментів, чи віддає файл «Поділитися»
+(MIDI, MP3 цілого твору, PDF).
 У застосунку до 1.0.19 програвач є лише в піснях, а екрана й файлів він не чіпає — там перевіряє тільки гру.
 Знімки кожного кроку — у теку. Потрібен adb (у PATH або ANDROID_HOME/platform-tools).
 """
@@ -59,6 +60,15 @@ def screen():
         x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds", "[0,0][0,0]")))
         if x2 > x1 and y2 > y1:
             out.append((node.get("text") or node.get("content-desc") or "", (x1 + x2) // 2, (y1 + y2) // 2, node.get("class", "")))
+    # Повільний емулятор: «Pixel Launcher isn't responding» накриває наш застосунок — чуже вікно закриваємо. Про сам
+    # застосунок таке вікно лишається: далі перевірка не пройде, і воно буде на знімку.
+    frozen = next((n[0] for n in out if re.fullmatch(r".+ (isn.t responding|keeps stopping)", n[0]) and not n[0].startswith(("Відродження", "Возрождение", "Revival"))), None)
+    close = frozen and next((n for n in out if n[0] == "Close app"), None)
+    if close:
+        print(f"  (закрито системне вікно: {frozen})", flush=True)
+        shell(f"input tap {close[1]} {close[2]}")
+        time.sleep(2)
+        return screen()
     return out
 
 
@@ -176,10 +186,14 @@ def player(name, tools=False, file=None):
     if check(f"{name}: кнопка «{file}» є", bool(button)):
         shot(f"{name}-5-файли")
         tap(button)
-        share = until(lambda: re.search(r"(Resumed|mFocusedApp|mCurrentFocus).*(hooser|ntentresolver|esolverActivity)", shell("dumpsys activity activities; dumpsys window")), 60)
+        # MP3 — вся музика наперед: на емуляторі це хвилини.
+        asked = time.time()
+        if file == "MP3":
+            check(f"{name}: екран не гасне, поки готується MP3", until(awake, 60))
+        share = until(lambda: re.search(r"(Resumed|mFocusedApp|mCurrentFocus).*(hooser|ntentresolver|esolverActivity)", shell("dumpsys activity activities; dumpsys window")), 900 if file == "MP3" else 60)
         time.sleep(3)  # вікно ще виїжджає
         shot(f"{name}-6-поділитися")
-        check(f"{name}: {file} віддано — відкрилось «Поділитися»", bool(share))
+        check(f"{name}: {file} віддано — відкрилось «Поділитися»", bool(share), f"за {time.time() - asked:.0f} с")
         shell("input keyevent 4")
         time.sleep(1)
 
@@ -206,7 +220,12 @@ if field:
     until(lambda: find("Завантажую пісенник.*|Відкриваю пісенник.*", 1) is None, 180)
     tap(find(r".*", 30, "EditText") or field)
     time.sleep(1)
-    shell("input text 5; input keyevent 66")
+    shell("input text 5")
+    song = find(r".*О Спаситель! Благодать.*", 60)
+    shell("input keyevent 66")
+    # Повільний емулятор інколи губить «Enter» — тоді пісню відкриваємо дотиком, як людина.
+    if song and not find("Мінус", 20):
+        tap(song)
     press("Мінус", 60, "пісня 5: кнопка «Мінус»")
     player("пісня", tools=True, file="MIDI" if NEW else None)
     shell("input keyevent 4")
@@ -250,7 +269,7 @@ if notes:
     shell("input text Great%sand%sMighty%sWonder")
     press("A Great and Mighty Wonder.*", 60, "твір знайшовся")
     press("Грати ноти", 60, "кнопка «Грати ноти»")
-    player("ноти")
+    player("ноти", file="MP3")
 
     # Твір, у якого є лише ноти ABC: сторінка інша, програвач той самий, файл — PDF саме того, що на екрані.
     shell("input keyevent 4")
@@ -263,7 +282,7 @@ if notes:
     press("Грати ноти", 60, "ABC: кнопка «Грати ноти»")
     player("ABC", tools=True, file="PDF")
 
-crash = [line for line in shell("logcat -d -s AndroidRuntime:E flutter:E").splitlines() if "FATAL" in line or "Unhandled" in line]
+crash = [line for line in shell("logcat -d -s AndroidRuntime:E flutter:E ActivityManager:E").splitlines() if "FATAL" in line or "Unhandled" in line or f"ANR in {APP}" in line]
 check("застосунок не падав", not crash, " | ".join(crash[:3]))
 print("✗ не пройшло: " + "; ".join(failed) if failed else "✓ програвач застосунку працює")
 sys.exit(1 if failed else 0)
