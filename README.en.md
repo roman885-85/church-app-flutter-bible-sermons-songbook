@@ -1,5 +1,7 @@
 # Vidrodzhennia church app — Bible, sermons, songbook and live stream (Android, Flutter)
 
+[☕ Buy the author a coffee](https://ko-fi.com/romanbarakov)
+
 🇺🇦 [Українська](README.md) · 🇬🇧 **English**
 
 A free Android app that puts everything a church member needs in one phone: **sermon audio (plays in the background and works
